@@ -9,4 +9,4 @@ C:\Users\Carl the Legend\Desktop\Healtcare Management\backend\HealthcareManageme
 C:\Users\Carl the Legend\Desktop\Healtcare Management\backend\HealthcareManagement.Domain\obj\Debug\net8.0\refint\HealthcareManagement.Domain.dll
 C:\Users\Carl the Legend\Desktop\Healtcare Management\backend\HealthcareManagement.Domain\obj\Debug\net8.0\HealthcareManagement.Domain.pdb
 C:\Users\Carl the Legend\Desktop\Healtcare Management\backend\HealthcareManagement.Domain\obj\Debug\net8.0\ref\HealthcareManagement.Domain.dll
-C:\Users\Carl the Legend\Desktop\Healtcare Management\backend\HealthcareManagement.Domain\obj\Debug\net8.0\Healthca.1050A54D.Up2Date
+C:\Users\Carl the Legend\Desktop\Healtcare Management\backend\HealthcareManagement.Domain\obj\Debug\net8.0\HealthcareManagement.Domain.sourcelink.json

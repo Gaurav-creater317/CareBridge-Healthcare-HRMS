@@ -17,3 +17,4 @@ C:\Users\Carl the Legend\Desktop\Healtcare Management\backend\HealthcareManageme
 C:\Users\Carl the Legend\Desktop\Healtcare Management\backend\HealthcareManagement.Infrastructure\obj\Debug\net8.0\HealthcareManagement.Infrastructure.pdb
 C:\Users\Carl the Legend\Desktop\Healtcare Management\backend\HealthcareManagement.Infrastructure\obj\Debug\net8.0\HealthcareManagement.Infrastructure.genruntimeconfig.cache
 C:\Users\Carl the Legend\Desktop\Healtcare Management\backend\HealthcareManagement.Infrastructure\obj\Debug\net8.0\ref\HealthcareManagement.Infrastructure.dll
+C:\Users\Carl the Legend\Desktop\Healtcare Management\backend\HealthcareManagement.Infrastructure\obj\Debug\net8.0\HealthcareManagement.Infrastructure.sourcelink.json

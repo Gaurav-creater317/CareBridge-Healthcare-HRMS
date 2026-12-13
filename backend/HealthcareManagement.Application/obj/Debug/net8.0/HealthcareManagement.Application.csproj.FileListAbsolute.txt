@@ -13,3 +13,4 @@ C:\Users\Carl the Legend\Desktop\Healtcare Management\backend\HealthcareManageme
 C:\Users\Carl the Legend\Desktop\Healtcare Management\backend\HealthcareManagement.Application\obj\Debug\net8.0\refint\HealthcareManagement.Application.dll
 C:\Users\Carl the Legend\Desktop\Healtcare Management\backend\HealthcareManagement.Application\obj\Debug\net8.0\HealthcareManagement.Application.pdb
 C:\Users\Carl the Legend\Desktop\Healtcare Management\backend\HealthcareManagement.Application\obj\Debug\net8.0\ref\HealthcareManagement.Application.dll
+C:\Users\Carl the Legend\Desktop\Healtcare Management\backend\HealthcareManagement.Application\obj\Debug\net8.0\HealthcareManagement.Application.sourcelink.json
