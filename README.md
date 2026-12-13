@@ -108,4 +108,4 @@ On first startup, `DbSeeder` creates the four roles (`Doctor`, `Patient`, `Admin
 - **Pre-Authorization** requests remain in `Pending` status without external insurance clearinghouse integration.
 =======
 # CareBridge-Healthcare-HRMS
->>>>>>> 048448f0395e9696e3540c5375abe6a136ff92f0
+
