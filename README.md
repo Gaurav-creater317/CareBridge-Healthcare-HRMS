@@ -1,4 +1,3 @@
-
 # CareBridge Healthcare Management System (Front Desk Module)
 
 A clean, beginner-friendly full-stack healthcare management application built with **ASP.NET Core Web API (.NET 8)**, **Entity Framework Core**, **Microsoft SQL Server**, and **React (Vite + Tailwind CSS)**.
@@ -21,11 +20,11 @@ This application defines the four recognized platform roles in its architecture 
 
 ## Technology Stack
 
-| Layer | Technologies |
-|---|---|
-| **Frontend** | React 19, Vite 8, JavaScript, React Router DOM, Axios, React Hook Form, Tailwind CSS v4, Lucide React, Recharts |
-| **Backend** | C#, ASP.NET Core Web API (.NET 8), Entity Framework Core 8, JWT Bearer Authentication, BCrypt.Net-Next, Swagger / OpenAPI |
-| **Database** | Microsoft SQL Server (EF Core Code First & Migrations) |
+| Layer        | Technologies                                                                                                              |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| **Frontend** | React 19, Vite 8, JavaScript, React Router DOM, Axios, React Hook Form, Tailwind CSS v4, Lucide React, Recharts           |
+| **Backend**  | C#, ASP.NET Core Web API (.NET 8), Entity Framework Core 8, JWT Bearer Authentication, BCrypt.Net-Next, Swagger / OpenAPI |
+| **Database** | Microsoft SQL Server (EF Core Code First & Migrations)                                                                    |
 
 ---
 
@@ -65,6 +64,7 @@ Healthcare Management/
 ## Quick Start
 
 ### 1. Backend Setup
+
 ```bash
 cd backend
 dotnet restore HealthcareManagement.sln
@@ -72,19 +72,24 @@ dotnet ef database update --project HealthcareManagement.Infrastructure --startu
 cd HealthcareManagement.API
 dotnet run --launch-profile http
 ```
+
 - API URL: `http://localhost:5122`
 - Swagger UI: `http://localhost:5122/swagger`
 
 ### 2. Frontend Setup
+
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
+
 - Frontend URL: `http://localhost:5173`
 
 ### 3. Development Login Credentials
+
 On first startup, `DbSeeder` creates the four roles (`Doctor`, `Patient`, `Admin`, `FrontDesk`) and a development Front Desk user:
+
 - **Username:** `frontdesk` (or email `frontdesk@healthcare.local`)
 - **Password:** `FrontDesk@123`
 
@@ -105,4 +110,5 @@ On first startup, `DbSeeder` creates the four roles (`Doctor`, `Patient`, `Admin
 
 - Only the **Front Desk** role workflow is implemented; `Doctor`, `Patient`, and `Admin` roles exist in the database and enum structure as placeholders for future phases.
 - **AI-Assisted Registration** uses a local key-value/JSON parser for `.txt`, `.csv`, and `.json` files and a clearly labeled synthetic demo fallback for binary images/PDFs when `AiServiceSettings:ApiKey` is empty.
-- **Pre-Authorization** requests remain in `Pending` status without external insurance clearinghouse integration.
+- # **Pre-Authorization** requests remain in `Pending` status without external insurance clearinghouse integration.
+  =======
