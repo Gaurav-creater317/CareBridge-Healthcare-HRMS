@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # CareBridge Healthcare Management System (Front Desk Module)
 
 A clean, beginner-friendly full-stack healthcare management application built with **ASP.NET Core Web API (.NET 8)**, **Entity Framework Core**, **Microsoft SQL Server**, and **React (Vite + Tailwind CSS)**.
@@ -105,3 +106,6 @@ On first startup, `DbSeeder` creates the four roles (`Doctor`, `Patient`, `Admin
 - Only the **Front Desk** role workflow is implemented; `Doctor`, `Patient`, and `Admin` roles exist in the database and enum structure as placeholders for future phases.
 - **AI-Assisted Registration** uses a local key-value/JSON parser for `.txt`, `.csv`, and `.json` files and a clearly labeled synthetic demo fallback for binary images/PDFs when `AiServiceSettings:ApiKey` is empty.
 - **Pre-Authorization** requests remain in `Pending` status without external insurance clearinghouse integration.
+=======
+# CareBridge-Healthcare-HRMS
+>>>>>>> 048448f0395e9696e3540c5375abe6a136ff92f0
