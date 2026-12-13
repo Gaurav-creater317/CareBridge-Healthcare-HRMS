@@ -1,0 +1,89 @@
+# Project Architecture & Module Guide
+
+## 1. Architectural Overview
+
+The backend follows a clean, four-project layered architecture designed to be straightforward for a trainee developer to read, maintain, and explain:
+
+1. **HealthcareManagement.Domain** — Contains only core C# entities (`Role`, `User`, `Patient`, `InsuranceDetail`, `PreAuthorization`, `PreAuthorizationDocument`), enums (`UserRole`, `Gender`, `PreAuthorizationStatus`), and `BaseEntity`. It has **zero** external package dependencies.
+2. **HealthcareManagement.Application** — Contains DTOs, custom exception types (`NotFoundException`, `ConflictException`, `ValidationException`, `UnauthorizedException`), validator helpers (`PatientValidator`, `PreAuthorizationValidator`), repository/service interfaces, and business service implementations (`AuthService`, `DashboardService`, `PatientService`, `PreAuthorizationService`).
+3. **HealthcareManagement.Infrastructure** — Implements data access with EF Core (`ApplicationDbContext`, Fluent API `Configurations/`, `Repositories/`, `Migrations/`, `DbSeeder`) and external/infrastructure concerns (`JwtTokenGenerator`, `PasswordHasherService`, `LocalFileStorageService`, `AiDocumentExtractorService`).
+4. **HealthcareManagement.API** — Thin ASP.NET Core controllers, centralized `ExceptionHandlingMiddleware`, dependency injection & JWT setup in `Extensions/`, `Program.cs`, and `appsettings.json`.
+
+### Key Design Decisions
+- **No unnecessary abstractions**: Instead of MediatR, CQRS, AutoMapper, or generic repositories, each domain area has explicit, readable services and repositories.
+- **Role Extensibility**: `UserRole` enum and the `Roles` table define `Doctor`, `Patient`, `Admin`, and `FrontDesk`. Front Desk controllers enforce `[Authorize(Roles = "FrontDesk")]`. Future modules can add their own controllers and `[Authorize(Roles = "...")]` attributes without altering existing code.
+- **Centralized Error Handling**: `ExceptionHandlingMiddleware` catches `AppException` subclasses and unhandled errors, returning consistent `{ statusCode, message, errors }` JSON responses without logging sensitive patient payloads.
+
+---
+
+## 2. End-to-End Module Breakdown
+
+### Module 1: Authentication & Role Guard
+1. **What it does**: Authenticates Front Desk users via username/email + password, issues a signed JWT token containing the user's role claim, and protects Front Desk API endpoints and React routes.
+2. **Why its files exist**:
+   - Backend: `AuthController.cs` (HTTP endpoints), `AuthService.cs` (credential verification), `UserRepository.cs` (database lookup), `PasswordHasherService.cs` (BCrypt verify), `JwtTokenGenerator.cs` (JWT creation).
+   - Frontend: `authService.js` (HTTP calls), `AuthContext.jsx` (session state & `/auth/me` verification), `Login.jsx` (login form), `AppRoutes.jsx` (`ProtectedFrontDeskRoute`).
+3. **How React communicates with .NET**: `Login.jsx` submits credentials via `POST /api/auth/login`. Axios (`api.js`) stores the returned JWT in `localStorage` and attaches `Authorization: Bearer <token>` on every subsequent request.
+4. **How .NET communicates with SQL Server**: `UserRepository` queries `Users` joined (`Include`) with `Roles` via `ApplicationDbContext`.
+5. **How business logic works**: `AuthService.LoginAsync` normalizes the username/email, verifies `IsActive`, validates the password against `PasswordHash` using BCrypt, and returns the token + user DTO. All Front Desk API controllers enforce `[Authorize(Roles = "FrontDesk")]`.
+6. **How to test it**: Attempt `GET /api/dashboard/frontdesk` without a token (`401 Unauthorized`), log in on `/login` with invalid credentials (error banner), then log in with valid Front Desk credentials (`200 OK` + redirect to `/frontdesk/dashboard`).
+
+---
+
+### Module 2: Front Desk Dashboard
+1. **What it does**: Displays live clinic metrics (total registered patients, today's registrations, pending pre-authorizations, total pre-authorizations), a 7-day registration bar chart, quick action links, and the 5 most recent patient registrations.
+2. **Why its files exist**:
+   - Backend: `DashboardController.cs`, `DashboardService.cs`, `FrontDeskDashboardDto.cs`.
+   - Frontend: `dashboardService.js`, `Dashboard.jsx`, `StatCard.jsx`.
+3. **How React communicates with .NET**: `Dashboard.jsx` calls `GET /api/dashboard/frontdesk` on mount via `dashboardService.getFrontDeskStats()`.
+4. **How .NET communicates with SQL Server**: `DashboardService` calls aggregate query methods on `IPatientRepository` and `IPreAuthorizationRepository` (`CountAsync`, date-filtered counts, `Take(5)` ordered by `CreatedAt DESC`).
+5. **How business logic works**: Computes UTC date ranges for today and the last 7 days, fills missing days in the 7-day series with `0`, and computes each recent patient's age via `Patient.CalculateAge()`.
+6. **How to test it**: Register a new patient and return to `/frontdesk/dashboard`; verify **Total Registered Patients**, **Today's Registrations**, and **Recent Patient Registrations** update immediately from SQL Server.
+
+---
+
+### Module 3A: Manual Patient Registration
+1. **What it does**: Captures patient demographics, validates all inputs on both client and server, prevents duplicate registrations, generates a unique `PAT-YYYY-XXXX` Patient ID, and persists the patient in SQL Server.
+2. **Why its files exist**:
+   - Backend: `PatientsController.cs` (`POST /api/patients`), `PatientService.cs`, `PatientValidator.cs`, `CreatePatientDto.cs`, `PatientRepository.cs`.
+   - Frontend: `PatientRegistration.jsx`, `PatientForm.jsx` (shared form component), `validationRules.js`, `dateUtils.js`.
+3. **How React communicates with .NET**: `PatientForm` validates inputs via React Hook Form, calculates age live from DOB, and submits JSON to `POST /api/patients`.
+4. **How .NET communicates with SQL Server**: `PatientRepository.FindDuplicateAsync` checks for matching email or exact identity (`FirstName` + `LastName` + `DateOfBirth` + `PhoneNumber`), `GenerateNextPatientCodeAsync` finds the latest sequential code for the year, and `AddAsync` inserts into `Patients`.
+5. **How business logic works**: `PatientValidator` ensures DOB is not in the future or > 150 years old, phone numbers contain 7–15 digits, and blood group (if provided) is valid. Duplicates throw `ConflictException` (`409 Conflict`).
+6. **How to test it**: Submit an empty form (inline field errors), submit a valid patient (`201 Created` + redirect to profile), then submit the same email again (`409 Conflict` toast error).
+
+---
+
+### Module 3B: AI-Powered Patient Registration
+1. **What it does**: Accepts an uploaded patient document, extracts structured fields via `IAiDocumentExtractorService`, populates `PatientForm` for review and editing, and saves only after the Front Desk employee manually confirms.
+2. **Why its files exist**:
+   - Backend: `AiRegistrationController.cs`, `IAiDocumentExtractorService.cs`, `AiDocumentExtractorService.cs`, `AiExtractResponseDto.cs`.
+   - Frontend: `AIRegistration.jsx`, `patientService.js` (`extractFromDocument`), `PatientForm.jsx`.
+3. **How React communicates with .NET**: `AIRegistration.jsx` uploads the file as `multipart/form-data` to `POST /api/ai-registration/extract`. Upon review, submitting the form sends confirmed JSON to `POST /api/patients`.
+4. **How .NET communicates with SQL Server**: Extraction itself does not write to SQL Server; persistence happens only when the employee confirms and submits to `POST /api/patients`.
+5. **How business logic works**: `AiDocumentExtractorService` checks file extension (`.txt`, `.json`, `.csv`, `.pdf`, `.png`, `.jpg`, `.jpeg`) and size (max 5 MB). If `AiServiceSettings:ApiKey` is empty, `.txt`/`.csv`/`.json` files are parsed locally with key-value/JSON extraction, while image/PDF files return a clearly labeled synthetic demo fallback (`IsFallbackMode = true`).
+6. **How to test it**: Click **Download Synthetic Sample (.txt)** on `/frontdesk/ai-register`, upload the file, click **Extract Patient Details**, edit a field in the populated form, and click **Confirm & Register Patient**.
+
+---
+
+### Module 4: Patient Demographics
+1. **What it does**: Lists registered patients with pagination, sorting, and search (by Patient ID, name, or phone number), displays full individual profiles, and allows editing demographic information.
+2. **Why its files exist**:
+   - Backend: `PatientsController.cs` (`GET /api/patients`, `GET /api/patients/search`, `GET /api/patients/{id}`, `PUT /api/patients/{id}`), `PatientService.cs`, `PatientRepository.cs`.
+   - Frontend: `PatientList.jsx`, `PatientDetails.jsx`, `EditPatient.jsx`, `Pagination.jsx`, `useDebounce.js`.
+3. **How React communicates with .NET**: `PatientList.jsx` debounces search input and requests `GET /api/patients?page=1&pageSize=10&search=...&sortBy=...&sortDir=...`. `PatientDetails.jsx` fetches `GET /api/patients/{id}`, and `EditPatient.jsx` submits `PUT /api/patients/{id}`.
+4. **How .NET communicates with SQL Server**: `PatientRepository.GetPagedAsync` executes server-side filtering (`Where`), dynamic ordering (`OrderBy` / `OrderByDescending`), `CountAsync`, and `Skip`/`Take` pagination in SQL Server.
+5. **How business logic works**: `UpdatePatientAsync` re-runs `PatientValidator`, checks for duplicates excluding the current patient ID, updates fields, and `ApplicationDbContext.SaveChangesAsync` refreshes `UpdatedAt`.
+6. **How to test it**: Search by `PAT-`, partial name, or phone number; change sort order; open a patient profile; click **Edit Demographics** and save an update.
+
+---
+
+### Module 5: Pre-Authorization
+1. **What it does**: Enables Front Desk staff to select an existing patient, record insurance and procedure details with optional supporting documents, generate a unique request number (`PA-YYYY-XXXX`) with `Pending` status, and view/download submitted requests.
+2. **Why its files exist**:
+   - Backend: `PreAuthorizationsController.cs`, `PreAuthorizationService.cs`, `PreAuthorizationValidator.cs`, `PreAuthorizationRepository.cs`, `LocalFileStorageService.cs`.
+   - Frontend: `PreAuthorization.jsx`, `preAuthorizationService.js`, `StatusBadge.jsx`.
+3. **How React communicates with .NET**: `PreAuthorization.jsx` sends `multipart/form-data` (form fields + optional files) to `POST /api/preauthorizations`, loads submitted requests from `GET /api/preauthorizations`, and downloads files via authenticated blob fetch (`GET /api/preauthorizations/{id}/documents/{docId}`).
+4. **How .NET communicates with SQL Server**: `PreAuthorizationService` verifies the patient exists, reuses or creates an `InsuranceDetail` row for `(PatientId, PolicyNumber)`, inserts `PreAuthorization` with `Status = Pending`, and inserts `PreAuthorizationDocuments` rows storing generated safe filenames while binary files are saved outside web root in `App_Data/uploads`.
+5. **How business logic works**: Validates cost > 0, request date within +/- 1 year, and up to 5 supporting files (`.pdf`, `.png`, `.jpg`, `.jpeg`, `.txt`, max 5 MB each).
+6. **How to test it**: Select a patient, enter insurance and procedure details, optionally attach a `.pdf` or `.txt` file, submit, verify the `PA-YYYY-XXXX` request appears with `Pending` status, and click **View** -> **Download** to verify protected document retrieval.
