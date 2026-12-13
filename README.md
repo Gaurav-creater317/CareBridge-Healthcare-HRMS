@@ -1,4 +1,4 @@
-<<<<<<< HEAD
+
 # CareBridge Healthcare Management System (Front Desk Module)
 
 A clean, beginner-friendly full-stack healthcare management application built with **ASP.NET Core Web API (.NET 8)**, **Entity Framework Core**, **Microsoft SQL Server**, and **React (Vite + Tailwind CSS)**.
