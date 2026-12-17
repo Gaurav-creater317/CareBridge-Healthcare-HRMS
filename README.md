@@ -1,4 +1,134 @@
-Patient Rohan Kulkarni visited today. Born 15 August 1995, Male, Blood Group B+.
-Contact: 9876543210, email rohan.kulkarni.demo@example.test.
-Address: 22 MG Road, Pune, Maharashtra, 411001.
-Emergency Contact: Priya Kulkarni (9876543211).
+# CareBridge Healthcare & HRMS Management System
+
+A full-stack **Healthcare & HRMS Management Application** built with **ASP.NET Core Web API (.NET 8)**, **Entity Framework Core**, **Microsoft SQL Server**, and **React (Vite + Tailwind CSS)** following Clean Architecture principles.
+
+---
+
+## Implemented Modules & Role Scope
+
+The platform defines four recognized roles (`Doctor`, `Patient`, `Admin`, `FrontDesk`) in `UserRole` and `dbo.Roles`. Currently, the following modules are implemented and integrated end-to-end with SQL Server:
+
+### 1. Front Desk Module (`FrontDesk` Role)
+- **Authentication & Role Protection:** JWT Bearer authentication with BCrypt password hashing (`POST /api/auth/login`, `GET /api/auth/me`).
+- **Front Desk Dashboard:** Real-time SQL Server metrics (total patients, today's registrations, pending & total pre-authorizations), 7-day registration chart (Recharts), quick actions, and recent registrations.
+- **Manual Patient Registration:** Complete demographic form with client (React Hook Form) and server (`DataAnnotations` + `PatientValidator`) validation, live age calculation from DOB, unique `PAT-YYYY-XXXX` Patient ID generation, and duplicate prevention.
+- **AI-Assisted Patient Registration (Groq AI Intake Agent):** Multi-step backend agent (`IAiDocumentExtractorService`) supporting `.png`/`.jpg` (Groq Vision) and `.txt`/`.json`/`.csv`/text `.pdf` (Groq LLM), field normalization, missing-field detection, live SQL Server duplicate check, mandatory Front Desk review/confirmation before saving, and a documented local fallback when no Groq API key is configured.
+- **Patient Demographics:** Paginated directory with search by Patient ID, name, or phone number, sorting, profile view, and demographic editing.
+- **Pre-Authorization:** Initiate insurance pre-authorization requests for existing patients, attach optional supporting documents (stored safely outside web root), generate unique `PA-YYYY-XXXX` request numbers with `Pending` initial status, and view/download submitted requests.
+
+### 2. HRMS Module — Phase 1 & Phase 2 (`Admin` Role)
+- **Phase 1 — HRMS Database Foundation:** Added 9 normalized HRMS entities (`Department`, `Employee`, `Holiday`, `AttendanceRecord`, `LeaveRequest`, `SalaryConfiguration`, `SalaryComponent`, `PayrollRun`, `Payslip`) via EF Core Code-First migration (`AddHrmsFoundation`) and matching SQL Server scripts in `Database/Scripts/`. Employees support an optional `UserId` link so staff without login accounts can exist cleanly without duplicating credentials.
+- **Phase 2 — Employee Management:** Complete CRUD and status management APIs (`/api/employees`) and React UI (`/hrms/employees`) with search by name or `EmployeeCode`, Department filter, EmploymentStatus filter, duplicate `EmployeeCode`/email/identity prevention, client & backend validation, and Activate/Deactivate toggle.
+
+---
+
+## Technology Stack
+
+| Layer | Technologies |
+|---|---|
+| **Frontend** | React 19, Vite 8, JavaScript, React Router DOM, Axios, React Hook Form, Tailwind CSS v4, Lucide React, Recharts |
+| **Backend** | C#, ASP.NET Core Web API (.NET 8), Entity Framework Core 8, JWT Bearer Authentication, BCrypt.Net-Next, Swagger / OpenAPI, Groq REST API (`HttpClient`) |
+| **Database** | Microsoft SQL Server (EF Core Code-First & Migrations) |
+
+---
+
+## Folder Structure
+
+```text
+Healthcare Management/
+├── backend/
+│   ├── HealthcareManagement.sln
+│   ├── HealthcareManagement.Domain/          # Entities, Enums, BaseEntity
+│   ├── HealthcareManagement.Application/     # DTOs, Interfaces, Services, Validators, Exceptions
+│   ├── HealthcareManagement.Infrastructure/  # ApplicationDbContext, Configurations, Repositories, Migrations, Seeder, Auth/Storage/AI Agent services
+│   └── HealthcareManagement.API/             # Thin Controllers, Middleware, Extensions, Program.cs, appsettings.json
+├── frontend/
+│   ├── src/
+│   │   ├── components/                       # common/, forms/, layout/
+│   │   ├── context/                          # AuthContext, ToastContext
+│   │   ├── hooks/                            # useToast, useDebounce
+│   │   ├── layouts/                          # FrontDeskLayout, HRMSLayout
+│   │   ├── pages/                            # auth/Login.jsx, frontdesk/*, hrms/*
+│   │   ├── routes/                           # AppRoutes.jsx
+│   │   ├── services/                         # api.js, authService.js, dashboardService.js, patientService.js, preAuthorizationService.js, employeeService.js
+│   │   └── utils/                            # dateUtils.js, validationRules.js
+│   ├── .env
+│   └── package.json
+├── Database/
+│   ├── Scripts/                              # 01_HRMS_Tables.sql, 02_HRMS_Indexes.sql
+│   └── README.md
+├── docs/
+│   ├── PROJECT_ARCHITECTURE.md
+│   ├── DATABASE_DESIGN.md
+│   ├── API_DOCUMENTATION.md
+│   ├── SETUP_GUIDE.md
+│   └── samples/synthetic-patient-intake-form.png
+├── .gitignore
+└── README.md
+```
+
+---
+
+## Quick Start
+
+### 1. Database & Backend Setup
+From `backend/`:
+```powershell
+dotnet restore HealthcareManagement.sln
+dotnet ef database update --project HealthcareManagement.Infrastructure --startup-project HealthcareManagement.API
+cd HealthcareManagement.API
+dotnet run --launch-profile https
+```
+*(Or open `backend/HealthcareManagement.sln` in Visual Studio, set `HealthcareManagement.API` as Startup Project, and run the `https` profile.)*
+
+- **HTTP API:** `http://localhost:5122`
+- **HTTPS API & Swagger UI:** `https://localhost:7202/swagger`
+
+#### Optional: Enable Live Groq AI Agent
+Never hardcode API keys in source files. Configure your Groq API key (`https://console.groq.com`) using Visual Studio **Manage User Secrets** on `HealthcareManagement.API` (or set the `GROQ_API_KEY` environment variable):
+```json
+{
+  "AiServiceSettings": {
+    "ApiKey": "gsk_your_groq_api_key"
+  }
+}
+```
+
+### 2. Frontend Setup
+From `frontend/`:
+```powershell
+npm install
+npm run dev
+```
+- **React App URL:** `http://localhost:5173`
+
+---
+
+## Development Login Credentials
+
+`DbSeeder` automatically creates the recognized roles, default hospital departments, and development accounts on startup (credentials are never stored in React):
+
+| Role | Username | Email | Password | Portal Route |
+|---|---|---|---|---|
+| **FrontDesk** | `frontdesk` | `frontdesk@healthcare.local` | `FrontDesk@123` | `/frontdesk/dashboard` |
+| **Admin (HRMS)** | `admin` | `admin@healthcare.local` | `Admin@123` | `/hrms/employees` |
+
+*(Replace `JwtSettings:SecretKey` in `appsettings.json` via User Secrets or environment variables before any non-local deployment.)*
+
+---
+
+## Documentation
+
+- [Project Architecture & Module Guide](docs/PROJECT_ARCHITECTURE.md)
+- [Database Design & ER Diagram](docs/DATABASE_DESIGN.md)
+- [API Documentation](docs/API_DOCUMENTATION.md)
+- [Setup & Testing Guide](docs/SETUP_GUIDE.md)
+- [Database SQL Scripts Guide](Database/README.md)
+
+---
+
+## Current Scope & Limitations
+
+- `Doctor` and `Patient` role modules are not yet implemented (defined in `UserRole` and `dbo.Roles` for future phases).
+- Within HRMS, **Phase 1 (Database Foundation)** and **Phase 2 (Employee Management)** are implemented; Attendance, Leave Requests, Salary Setup, Payroll, and HRMS Dashboard will follow in subsequent phases.
+- Pre-Authorization requests start in `Pending` status without external insurance clearinghouse integration.
