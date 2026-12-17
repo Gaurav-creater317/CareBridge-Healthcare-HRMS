@@ -10,8 +10,11 @@ public class JwtSettings
 
 public class AiServiceSettings
 {
-    public string Provider { get; set; } = "Fallback";
+    public string Provider { get; set; } = "Groq";
     public string? ApiKey { get; set; }
+    public string BaseUrl { get; set; } = "https://api.groq.com/openai/v1";
+    public string TextModel { get; set; } = "qwen/qwen3.8-27b";
+    public string VisionModel { get; set; } = "qwen/qwen3.8-27b";
 }
 
 public class FileUploadSettings

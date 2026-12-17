@@ -37,7 +37,6 @@ public class LocalFileStorageService : IFileStorageService
 
     public Task<Stream> OpenReadAsync(string storedFileName, CancellationToken cancellationToken = default)
     {
-        // Guard against directory traversal by allowing only the base filename.
         var fileNameOnly = Path.GetFileName(storedFileName);
         var fullPath = Path.Combine(_storageFolder, fileNameOnly);
 

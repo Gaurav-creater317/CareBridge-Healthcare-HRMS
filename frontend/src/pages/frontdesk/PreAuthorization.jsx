@@ -143,7 +143,6 @@ export default function PreAuthorization() {
 
   return (
     <div className="space-y-8">
-      {/* Header */}
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
           <FileCheck2 className="w-5 h-5" />
@@ -156,7 +155,6 @@ export default function PreAuthorization() {
         </div>
       </div>
 
-      {/* Submission Form */}
       <form
         onSubmit={handleSubmit(onSubmit)}
         className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 shadow-xs space-y-5"
@@ -381,7 +379,6 @@ export default function PreAuthorization() {
         </div>
       </form>
 
-      {/* Submitted Requests Table */}
       <div className="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -484,7 +481,6 @@ export default function PreAuthorization() {
         )}
       </div>
 
-      {/* Request Details Modal */}
       {selectedRequest && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl border border-slate-200 max-w-2xl w-full shadow-xl overflow-hidden">

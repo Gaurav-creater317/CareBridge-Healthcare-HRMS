@@ -17,7 +17,6 @@ public class ApplicationDbContext : DbContext
     public DbSet<PreAuthorization> PreAuthorizations => Set<PreAuthorization>();
     public DbSet<PreAuthorizationDocument> PreAuthorizationDocuments => Set<PreAuthorizationDocument>();
 
-    // HRMS module tables
     public DbSet<Department> Departments => Set<Department>();
     public DbSet<Employee> Employees => Set<Employee>();
     public DbSet<Holiday> Holidays => Set<Holiday>();

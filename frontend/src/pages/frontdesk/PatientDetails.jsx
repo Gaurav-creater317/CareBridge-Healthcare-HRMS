@@ -90,7 +90,6 @@ export default function PatientDetails() {
         </div>
       </div>
 
-      {/* Patient Profile Header Card */}
       <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-xs">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-100">
           <div className="flex items-center gap-4">
@@ -169,7 +168,6 @@ export default function PatientDetails() {
         </div>
       </div>
 
-      {/* Patient Pre-Authorization History */}
       <div className="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
           <div>

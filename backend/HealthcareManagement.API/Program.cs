@@ -50,7 +50,6 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 
-// Apply pending EF Core migrations and seed initial roles/FrontDesk user on startup.
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;

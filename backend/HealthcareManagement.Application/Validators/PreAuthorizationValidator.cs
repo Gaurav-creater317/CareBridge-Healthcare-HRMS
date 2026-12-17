@@ -10,7 +10,7 @@ public static class PreAuthorizationValidator
         ".pdf", ".png", ".jpg", ".jpeg", ".txt"
     };
 
-    private const long MaxFileSizeBytes = 5 * 1024 * 1024; // 5 MB
+    private const long MaxFileSizeBytes = 5 * 1024 * 1024;
     private const int MaxFileCount = 5;
 
     public static void Validate(CreatePreAuthorizationDto dto, IReadOnlyCollection<UploadedFileDto>? documents)

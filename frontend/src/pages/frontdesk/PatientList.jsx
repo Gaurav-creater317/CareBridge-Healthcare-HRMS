@@ -76,7 +76,6 @@ export default function PatientList() {
 
   return (
     <div className="space-y-5">
-      {/* Header & Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-lg font-bold text-slate-900">Patient Demographics</h2>
@@ -93,7 +92,6 @@ export default function PatientList() {
         </Link>
       </div>
 
-      {/* Search & Sort Bar */}
       <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs flex flex-col md:flex-row items-stretch md:items-center gap-3">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -141,7 +139,6 @@ export default function PatientList() {
         </div>
       </div>
 
-      {/* Results Table */}
       {loading ? (
         <LoadingSpinner label="Loading patient directory..." />
       ) : error ? (

@@ -37,8 +37,6 @@ public class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
             .HasForeignKey(e => e.DepartmentId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // Optional 1-to-0..1 relationship with User so employees without login accounts are supported
-        // without duplicating credentials in the Employees table.
         builder.HasOne(e => e.User)
             .WithOne()
             .HasForeignKey<Employee>(e => e.UserId)

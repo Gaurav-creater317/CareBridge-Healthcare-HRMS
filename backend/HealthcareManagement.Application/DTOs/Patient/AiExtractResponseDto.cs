@@ -6,6 +6,12 @@ public class AiExtractResponseDto
     public string ExtractionMethod { get; set; } = string.Empty;
     public string Notice { get; set; } = string.Empty;
     public string? SourceFileName { get; set; }
+    public string? AgentSummary { get; set; }
+
+    public List<string> AgentSteps { get; set; } = new();
+    public List<string> MissingFields { get; set; } = new();
+    public bool IsPotentialDuplicate { get; set; }
+    public string? DuplicateWarning { get; set; }
 
     public string? FirstName { get; set; }
     public string? LastName { get; set; }

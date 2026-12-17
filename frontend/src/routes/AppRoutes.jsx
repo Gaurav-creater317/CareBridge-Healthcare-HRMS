@@ -2,6 +2,7 @@ import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import LoadingSpinner from '../components/common/LoadingSpinner';
 import FrontDeskLayout from '../layouts/FrontDeskLayout';
+import HRMSLayout from '../layouts/HRMSLayout';
 import Login from '../pages/auth/Login';
 import Dashboard from '../pages/frontdesk/Dashboard';
 import PatientRegistration from '../pages/frontdesk/PatientRegistration';
@@ -10,6 +11,10 @@ import PatientList from '../pages/frontdesk/PatientList';
 import PatientDetails from '../pages/frontdesk/PatientDetails';
 import EditPatient from '../pages/frontdesk/EditPatient';
 import PreAuthorization from '../pages/frontdesk/PreAuthorization';
+import EmployeeList from '../pages/hrms/EmployeeList';
+import AddEmployee from '../pages/hrms/AddEmployee';
+import EditEmployee from '../pages/hrms/EditEmployee';
+import EmployeeDetails from '../pages/hrms/EmployeeDetails';
 
 function ProtectedFrontDeskRoute() {
   const { user, loading, isAuthenticated } = useAuth();
@@ -23,6 +28,38 @@ function ProtectedFrontDeskRoute() {
   }
 
   return <Outlet />;
+}
+
+function ProtectedHrmsRoute() {
+  const { user, loading, isAuthenticated } = useAuth();
+
+  if (loading) {
+    return <LoadingSpinner label="Verifying session..." fullScreen />;
+  }
+
+  if (!isAuthenticated || user?.role !== 'Admin') {
+    return <Navigate to="/login" replace />;
+  }
+
+  return <Outlet />;
+}
+
+function RoleHomeRedirect() {
+  const { user, loading, isAuthenticated } = useAuth();
+
+  if (loading) {
+    return <LoadingSpinner label="Verifying session..." fullScreen />;
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (user?.role === 'Admin') {
+    return <Navigate to="/hrms/employees" replace />;
+  }
+
+  return <Navigate to="/frontdesk/dashboard" replace />;
 }
 
 export default function AppRoutes() {
@@ -43,8 +80,18 @@ export default function AppRoutes() {
         </Route>
       </Route>
 
-      <Route path="/" element={<Navigate to="/frontdesk/dashboard" replace />} />
-      <Route path="*" element={<Navigate to="/frontdesk/dashboard" replace />} />
+      <Route element={<ProtectedHrmsRoute />}>
+        <Route path="/hrms" element={<HRMSLayout />}>
+          <Route index element={<Navigate to="/hrms/employees" replace />} />
+          <Route path="employees" element={<EmployeeList />} />
+          <Route path="employees/new" element={<AddEmployee />} />
+          <Route path="employees/:id" element={<EmployeeDetails />} />
+          <Route path="employees/:id/edit" element={<EditEmployee />} />
+        </Route>
+      </Route>
+
+      <Route path="/" element={<RoleHomeRedirect />} />
+      <Route path="*" element={<RoleHomeRedirect />} />
     </Routes>
   );
 }

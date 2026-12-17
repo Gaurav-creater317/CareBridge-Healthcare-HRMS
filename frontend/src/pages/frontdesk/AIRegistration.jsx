@@ -1,6 +1,16 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Sparkles, Upload, FileText, Info, Loader2, Download } from 'lucide-react';
+import {
+  Sparkles,
+  Upload,
+  FileText,
+  Info,
+  Loader2,
+  Download,
+  Bot,
+  AlertTriangle,
+  CheckCircle2,
+} from 'lucide-react';
 import PatientForm from '../../components/forms/PatientForm';
 import patientService from '../../services/patientService';
 import { getApiErrorMessage } from '../../services/api';
@@ -128,7 +138,6 @@ export default function AIRegistration() {
         </button>
       </div>
 
-      {/* Upload Box */}
       <form
         onSubmit={handleExtract}
         className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 shadow-xs space-y-4"
@@ -139,8 +148,8 @@ export default function AIRegistration() {
               Step 1: Upload Patient Document
             </label>
             <p className="text-xs text-slate-500 mb-3">
-              Supported formats: <code>.txt</code>, <code>.json</code>, <code>.csv</code> (parsed directly), or{' '}
-              <code>.pdf</code>, <code>.png</code>, <code>.jpg</code> (uses documented local demo fallback when no external AI key is configured). Max 5 MB.
+              Supported formats: <code>.png</code>, <code>.jpg</code>, <code>.jpeg</code> (Groq Vision OCR),{' '}
+              <code>.txt</code>, <code>.json</code>, <code>.csv</code>, or text-based <code>.pdf</code> (Groq LLM extraction). Falls back locally if no Groq API key is configured. Max 5 MB.
             </p>
             <label className="flex items-center justify-center gap-3 px-4 py-6 rounded-xl border-2 border-dashed border-slate-300 hover:border-blue-400 bg-slate-50/60 cursor-pointer transition-colors">
               <Upload className="w-5 h-5 text-blue-600 shrink-0" />
@@ -184,22 +193,63 @@ export default function AIRegistration() {
         </div>
       )}
 
-      {/* Review & Confirm Extracted Form */}
       {extractionResult && (
         <div className="space-y-4">
           <div
             className={`flex items-start gap-3 p-4 rounded-xl border text-sm ${
               extractionResult.isFallbackMode
                 ? 'bg-amber-50 border-amber-200 text-amber-900'
-                : 'bg-blue-50 border-blue-200 text-blue-900'
+                : 'bg-emerald-50 border-emerald-200 text-emerald-900'
             }`}
           >
-            <Info className="w-5 h-5 shrink-0 mt-0.5" />
-            <div>
+            {extractionResult.isFallbackMode ? (
+              <Info className="w-5 h-5 shrink-0 mt-0.5" />
+            ) : (
+              <Bot className="w-5 h-5 shrink-0 mt-0.5 text-emerald-700" />
+            )}
+            <div className="flex-1">
               <p className="font-semibold">{extractionResult.extractionMethod}</p>
               <p className="mt-0.5 text-xs leading-relaxed">{extractionResult.notice}</p>
+              {extractionResult.agentSummary && (
+                <p className="mt-1.5 text-xs font-medium">
+                  Agent Summary: {extractionResult.agentSummary}
+                </p>
+              )}
             </div>
           </div>
+
+          {extractionResult.agentSteps?.length > 0 && (
+            <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2.5 flex items-center gap-1.5">
+                <Bot className="w-4 h-4 text-blue-600" />
+                AI Agent Pipeline Steps
+              </p>
+              <ul className="space-y-1.5">
+                {extractionResult.agentSteps.map((step, index) => (
+                  <li key={index} className="flex items-start gap-2 text-xs text-slate-700">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 shrink-0 mt-0.5" />
+                    <span>{step}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {extractionResult.isPotentialDuplicate && extractionResult.duplicateWarning && (
+            <div className="flex items-start gap-3 p-4 rounded-xl border bg-red-50 border-red-200 text-red-900 text-sm">
+              <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-red-600" />
+              <div>
+                <p className="font-semibold">Potential Duplicate Detected in SQL Server</p>
+                <p className="text-xs mt-0.5">{extractionResult.duplicateWarning}</p>
+              </div>
+            </div>
+          )}
+
+          {extractionResult.missingFields?.length > 0 && (
+            <div className="p-3.5 rounded-xl border bg-amber-50 border-amber-200 text-amber-900 text-xs">
+              <strong>Missing Required Fields:</strong> {extractionResult.missingFields.join(', ')}. Please fill these manually before confirming.
+            </div>
+          )}
 
           <div className="bg-blue-50/50 border border-blue-100 rounded-xl px-4 py-3 text-xs font-medium text-blue-800">
             Step 2: Review and edit the extracted information below, then click{' '}

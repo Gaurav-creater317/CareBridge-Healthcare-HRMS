@@ -4,6 +4,9 @@ export default function StatusBadge({ status }) {
   const styleMap = {
     pending: 'bg-amber-50 text-amber-700 border-amber-200',
     active: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    inactive: 'bg-red-50 text-red-700 border-red-200',
+    onleave: 'bg-sky-50 text-sky-700 border-sky-200',
+    resigned: 'bg-slate-100 text-slate-600 border-slate-300',
   };
 
   return (

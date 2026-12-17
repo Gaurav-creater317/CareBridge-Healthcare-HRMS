@@ -27,16 +27,24 @@ export default function Login() {
     setServerError('');
     try {
       const response = await login(values);
-      if (response?.user?.role !== 'FrontDesk') {
-        logout();
-        setServerError(
-          `Role "${response?.user?.role}" is recognized, but only the Front Desk module is implemented in this phase.`
-        );
+      const role = response?.user?.role;
+
+      if (role === 'FrontDesk') {
+        showSuccess(`Welcome back, ${response.user.fullName}`);
+        navigate('/frontdesk/dashboard', { replace: true });
         return;
       }
 
-      showSuccess(`Welcome back, ${response.user.fullName}`);
-      navigate('/frontdesk/dashboard', { replace: true });
+      if (role === 'Admin') {
+        showSuccess(`Welcome back, ${response.user.fullName}`);
+        navigate('/hrms/employees', { replace: true });
+        return;
+      }
+
+      logout();
+      setServerError(
+        `Role "${role}" is recognized, but its module is not implemented in this phase.`
+      );
     } catch (error) {
       setServerError(getApiErrorMessage(error, 'Invalid username or password.'));
     }
@@ -50,7 +58,7 @@ export default function Login() {
             <HeartPulse className="w-6 h-6" />
           </div>
           <h1 className="text-xl font-bold text-slate-900">CareBridge Healthcare</h1>
-          <p className="text-sm text-slate-500 mt-1">Front Desk Staff Sign In</p>
+          <p className="text-sm text-slate-500 mt-1">Staff Portal Sign In</p>
         </div>
 
         {serverError && (
@@ -122,14 +130,14 @@ export default function Login() {
                 Signing in...
               </>
             ) : (
-              'Sign In to Front Desk'
+              'Sign In'
             )}
           </button>
         </form>
 
         <div className="mt-6 pt-5 border-t border-slate-100 text-center">
           <p className="text-xs text-slate-500">
-            Authorized Front Desk personnel only. Refer to setup documentation for development account details.
+            Authorized Front Desk and HRMS Admin personnel only. Refer to setup documentation for development account details.
           </p>
         </div>
       </div>

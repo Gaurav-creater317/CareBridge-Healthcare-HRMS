@@ -4,10 +4,6 @@ using HealthcareManagement.Application.Exceptions;
 
 namespace HealthcareManagement.API.Middleware;
 
-/// <summary>
-/// Centralized exception middleware that converts known application exceptions and
-/// unexpected runtime failures into clean JSON responses without exposing sensitive details.
-/// </summary>
 public class ExceptionHandlingMiddleware
 {
     private readonly RequestDelegate _next;
@@ -48,7 +44,6 @@ public class ExceptionHandlingMiddleware
         }
         else
         {
-            // Log unexpected error type & message without logging patient payloads
             _logger.LogError(exception, "Unhandled exception occurred for {Method} {Path}",
                 context.Request.Method, context.Request.Path);
         }

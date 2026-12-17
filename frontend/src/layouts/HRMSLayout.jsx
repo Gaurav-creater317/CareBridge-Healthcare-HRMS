@@ -1,0 +1,30 @@
+import { useState } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
+import HRMSSidebar from '../components/layout/HRMSSidebar';
+import Navbar from '../components/layout/Navbar';
+
+export default function HRMSLayout() {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const location = useLocation();
+
+  let pageTitle = 'HRMS Employee Directory';
+  if (location.pathname === '/hrms/employees/new') {
+    pageTitle = 'Add New Employee';
+  } else if (location.pathname.includes('/edit')) {
+    pageTitle = 'Edit Employee Details';
+  } else if (/\/hrms\/employees\/\d+$/.test(location.pathname)) {
+    pageTitle = 'Employee Profile Details';
+  }
+
+  return (
+    <div className="min-h-screen flex bg-slate-50">
+      <HRMSSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <div className="flex-1 flex flex-col min-w-0">
+        <Navbar onMenuClick={() => setSidebarOpen(true)} title={pageTitle} />
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}

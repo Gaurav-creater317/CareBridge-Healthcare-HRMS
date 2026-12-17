@@ -52,8 +52,41 @@ public static class DbSeeder
             await context.SaveChangesAsync(cancellationToken);
         }
 
-        // Seed synthetic sample patients only when the Patients table is empty
-        // so first-time evaluation displays real SQL Server data.
+        var adminRole = await context.Roles
+            .FirstAsync(r => r.Name == UserRole.Admin.ToString(), cancellationToken);
+
+        if (!await context.Users.AnyAsync(u => u.Username == "admin", cancellationToken))
+        {
+            var devAdminPassword = Environment.GetEnvironmentVariable("DEV_ADMIN_PASSWORD") ?? "Admin@123";
+            context.Users.Add(new User
+            {
+                FullName = "Dr. Anita Sharma",
+                Username = "admin",
+                Email = "admin@healthcare.local",
+                PasswordHash = passwordHasher.HashPassword(devAdminPassword),
+                RoleId = adminRole.Id,
+                IsActive = true
+            });
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        if (!await context.Departments.AnyAsync(cancellationToken))
+        {
+            var defaultDepartments = new List<Department>
+            {
+                new() { Name = "Medical", Description = "Doctors, consultants, and clinical residents", IsActive = true },
+                new() { Name = "Nursing", Description = "Nursing supervisors and staff nurses", IsActive = true },
+                new() { Name = "Pharmacy", Description = "Hospital pharmacy and dispensing staff", IsActive = true },
+                new() { Name = "Laboratory", Description = "Pathology and diagnostic lab technicians", IsActive = true },
+                new() { Name = "Radiology", Description = "Imaging and radiography specialists", IsActive = true },
+                new() { Name = "Admin", Description = "HR, finance, and hospital administration", IsActive = true },
+                new() { Name = "Support", Description = "Ward attendants and facility support staff", IsActive = true }
+            };
+
+            context.Departments.AddRange(defaultDepartments);
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
         if (!await context.Patients.AnyAsync(cancellationToken))
         {
             var year = DateTime.UtcNow.Year;

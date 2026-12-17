@@ -23,9 +23,6 @@ public class Patient : BaseEntity
     public ICollection<InsuranceDetail> InsuranceDetails { get; set; } = new List<InsuranceDetail>();
     public ICollection<PreAuthorization> PreAuthorizations { get; set; } = new List<PreAuthorization>();
 
-    /// <summary>
-    /// Calculates completed years of age from DateOfBirth relative to today (UTC).
-    /// </summary>
     public int CalculateAge()
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);

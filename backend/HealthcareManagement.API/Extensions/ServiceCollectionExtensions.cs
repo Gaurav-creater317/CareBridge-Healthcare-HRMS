@@ -19,22 +19,24 @@ public static class ServiceCollectionExtensions
         services.AddDbContext<ApplicationDbContext>(options =>
             options.UseSqlServer(connectionString));
 
-        // Repositories
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IPatientRepository, PatientRepository>();
         services.AddScoped<IPreAuthorizationRepository, PreAuthorizationRepository>();
+        services.AddScoped<IEmployeeRepository, EmployeeRepository>();
 
-        // Application Services
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IPatientService, PatientService>();
         services.AddScoped<IPreAuthorizationService, PreAuthorizationService>();
+        services.AddScoped<IEmployeeService, EmployeeService>();
 
-        // Infrastructure Services
         services.AddScoped<IPasswordHasher, PasswordHasherService>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<IFileStorageService, LocalFileStorageService>();
-        services.AddScoped<IAiDocumentExtractorService, AiDocumentExtractorService>();
+        services.AddHttpClient<IAiDocumentExtractorService, AiDocumentExtractorService>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(45);
+        });
 
         return services;
     }

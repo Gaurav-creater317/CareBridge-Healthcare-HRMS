@@ -90,7 +90,6 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      {/* Statistic Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <StatCard
           title="Total Registered Patients"
@@ -122,7 +121,6 @@ export default function Dashboard() {
         />
       </div>
 
-      {/* Quick Actions + 7-Day Registration Chart */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
           <div className="flex items-center justify-between mb-4">
@@ -181,7 +179,6 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Recent Patient Registrations */}
       <div className="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
           <div>

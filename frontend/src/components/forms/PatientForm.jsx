@@ -61,7 +61,6 @@ export default function PatientForm({
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
-      {/* Section 1: Personal Identification */}
       <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 shadow-xs">
         <h3 className="text-sm font-semibold uppercase tracking-wider text-blue-700 mb-4">
           Personal Information
@@ -168,7 +167,6 @@ export default function PatientForm({
         </div>
       </div>
 
-      {/* Section 2: Contact & Address */}
       <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 shadow-xs">
         <h3 className="text-sm font-semibold uppercase tracking-wider text-blue-700 mb-4">
           Contact & Address Details
@@ -278,7 +276,6 @@ export default function PatientForm({
         </div>
       </div>
 
-      {/* Section 3: Emergency Contact */}
       <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 shadow-xs">
         <h3 className="text-sm font-semibold uppercase tracking-wider text-blue-700 mb-4">
           Emergency Contact
@@ -319,7 +316,6 @@ export default function PatientForm({
         </div>
       </div>
 
-      {/* Form Actions */}
       <div className="flex items-center justify-end gap-3">
         {onCancel && (
           <button

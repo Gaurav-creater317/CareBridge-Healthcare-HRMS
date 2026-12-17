@@ -5,7 +5,6 @@ namespace HealthcareManagement.Domain.Entities;
 
 public class PayrollRun : BaseEntity
 {
-    // Format: YYYY-MM (e.g., 2026-11)
     public string PayrollMonth { get; set; } = string.Empty;
     public PayrollStatus Status { get; set; } = PayrollStatus.Draft;
 

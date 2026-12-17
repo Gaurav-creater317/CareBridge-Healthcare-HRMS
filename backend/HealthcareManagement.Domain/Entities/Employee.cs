@@ -20,8 +20,6 @@ public class Employee : BaseEntity
     public DateOnly DateOfJoining { get; set; }
     public EmploymentStatus EmploymentStatus { get; set; } = EmploymentStatus.Active;
 
-    // Optional link to User for employees who also have login credentials.
-    // Employees without a login account keep UserId as null.
     public int? UserId { get; set; }
     public User? User { get; set; }
 
