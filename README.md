@@ -16,9 +16,10 @@ The platform defines four recognized roles (`Doctor`, `Patient`, `Admin`, `Front
 - **Patient Demographics:** Paginated directory with search by Patient ID, name, or phone number, sorting, profile view, and demographic editing.
 - **Pre-Authorization:** Initiate insurance pre-authorization requests for existing patients, attach optional supporting documents (stored safely outside web root), generate unique `PA-YYYY-XXXX` request numbers with `Pending` initial status, and view/download submitted requests.
 
-### 2. HRMS Module — Phase 1 & Phase 2 (`Admin` Role)
+### 2. HRMS Module — Phases 1 to 3 (`Admin` Role)
 - **Phase 1 — HRMS Database Foundation:** Added 9 normalized HRMS entities (`Department`, `Employee`, `Holiday`, `AttendanceRecord`, `LeaveRequest`, `SalaryConfiguration`, `SalaryComponent`, `PayrollRun`, `Payslip`) via EF Core Code-First migration (`AddHrmsFoundation`) and matching SQL Server scripts in `Database/Scripts/`. Employees support an optional `UserId` link so staff without login accounts can exist cleanly without duplicating credentials.
 - **Phase 2 — Employee Management:** Complete CRUD and status management APIs (`/api/employees`) and React UI (`/hrms/employees`) with search by name or `EmployeeCode`, Department filter, EmploymentStatus filter, duplicate `EmployeeCode`/email/identity prevention, client & backend validation, and Activate/Deactivate toggle.
+- **Phase 3 — Attendance Management:** Daily attendance overview with live SQL Server summary cards (`/api/hrms/attendance`, `/hrms/attendance`), search & department/status/date filters, Check-In/Check-Out punch workflow, shift-aware timing & late detection (`Day`: 09:00 AM – 06:00 PM, `Night`: 09:00 PM – 06:00 AM with cross-midnight worked hours calculation), manual mark & regularization (`IsManualOverride`), Monthly Attendance summary with `Holidays` & `WeeklyOff` tracking, and atomic CSV Template/Import/Export.
 
 ---
 
@@ -44,13 +45,13 @@ Healthcare Management/
 │   └── HealthcareManagement.API/             # Thin Controllers, Middleware, Extensions, Program.cs, appsettings.json
 ├── frontend/
 │   ├── src/
-│   │   ├── components/                       # common/, forms/, layout/
+│   │   ├── components/                       # common/, forms/, hrms/, layout/
 │   │   ├── context/                          # AuthContext, ToastContext
 │   │   ├── hooks/                            # useToast, useDebounce
 │   │   ├── layouts/                          # FrontDeskLayout, HRMSLayout
 │   │   ├── pages/                            # auth/Login.jsx, frontdesk/*, hrms/*
 │   │   ├── routes/                           # AppRoutes.jsx
-│   │   ├── services/                         # api.js, authService.js, dashboardService.js, patientService.js, preAuthorizationService.js, employeeService.js
+│   │   ├── services/                         # api.js, authService.js, dashboardService.js, patientService.js, preAuthorizationService.js, employeeService.js, attendanceService.js
 │   │   └── utils/                            # dateUtils.js, validationRules.js
 │   ├── .env
 │   └── package.json
@@ -130,5 +131,5 @@ npm run dev
 ## Current Scope & Limitations
 
 - `Doctor` and `Patient` role modules are not yet implemented (defined in `UserRole` and `dbo.Roles` for future phases).
-- Within HRMS, **Phase 1 (Database Foundation)** and **Phase 2 (Employee Management)** are implemented; Attendance, Leave Requests, Salary Setup, Payroll, and HRMS Dashboard will follow in subsequent phases.
+- Within HRMS, **Phase 1 (Database Foundation)**, **Phase 2 (Employee Management)**, and **Phase 3 (Attendance Management)** are implemented; Leave Requests, Salary Setup, Payroll, and HRMS Dashboard will follow in subsequent phases.
 - Pre-Authorization requests start in `Pending` status without external insurance clearinghouse integration.

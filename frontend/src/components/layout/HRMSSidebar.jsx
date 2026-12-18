@@ -1,8 +1,12 @@
 import { NavLink, useNavigate } from 'react-router-dom';
-import { Users, UserPlus, LogOut, HeartPulse, X } from 'lucide-react';
+import { Users, UserPlus, CalendarCheck, LogOut, HeartPulse, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
-const navItems = [
+const workforceItems = [
+  { label: 'Attendance', to: '/hrms/attendance', icon: CalendarCheck, end: true },
+];
+
+const directoryItems = [
   { label: 'Employees', to: '/hrms/employees', icon: Users, end: true },
   { label: 'Add Employee', to: '/hrms/employees/new', icon: UserPlus, end: true },
 ];
@@ -15,6 +19,29 @@ export default function HRMSSidebar({ isOpen, onClose }) {
     logout();
     navigate('/login');
   };
+
+  const renderLinks = (items) =>
+    items.map((item) => {
+      const Icon = item.icon;
+      return (
+        <NavLink
+          key={item.to}
+          to={item.to}
+          end={item.end}
+          onClick={onClose}
+          className={({ isActive }) =>
+            `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+              isActive
+                ? 'bg-teal-50 text-teal-700 border border-teal-100'
+                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+            }`
+          }
+        >
+          <Icon className="w-4 h-4 shrink-0" />
+          <span>{item.label}</span>
+        </NavLink>
+      );
+    });
 
   return (
     <>
@@ -54,29 +81,14 @@ export default function HRMSSidebar({ isOpen, onClose }) {
 
         <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
           <p className="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            Workforce
+          </p>
+          {renderLinks(workforceItems)}
+
+          <p className="px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             Directory
           </p>
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                onClick={onClose}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                    isActive
-                      ? 'bg-teal-50 text-teal-700 border border-teal-100'
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                  }`
-                }
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span>{item.label}</span>
-              </NavLink>
-            );
-          })}
+          {renderLinks(directoryItems)}
         </nav>
 
         <div className="p-3 border-t border-slate-200">
