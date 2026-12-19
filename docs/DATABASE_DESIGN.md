@@ -14,6 +14,16 @@ erDiagram
     InsuranceDetails ||--o{ PreAuthorizations : "covers"
     PreAuthorizations ||--o{ PreAuthorizationDocuments : "attaches"
 
+    Departments ||--o{ Employees : "contains"
+    Users |o--o| Employees : "optional login"
+    Employees ||--o{ AttendanceRecords : "logs"
+    Employees ||--o{ LeaveRequests : "applies"
+    Users ||--o{ LeaveRequests : "reviews"
+    SalaryConfigurations ||--o{ SalaryComponents : "defines"
+    Users ||--o{ PayrollRuns : "processes"
+    PayrollRuns ||--o{ Payslips : "generates"
+    Employees ||--o{ Payslips : "receives"
+
     Roles {
         int Id PK
         nvarchar(50) Name UK
@@ -89,6 +99,87 @@ erDiagram
         datetime2 CreatedAt
         datetime2 UpdatedAt
     }
+
+    Departments {
+        int Id PK
+        nvarchar(100) Name UK
+        nvarchar(250) Description
+        bit IsActive
+    }
+
+    Employees {
+        int Id PK
+        nvarchar(30) EmployeeCode UK
+        nvarchar(100) FirstName
+        nvarchar(100) LastName
+        nvarchar(150) Email UK_Nullable
+        int DepartmentId FK
+        int UserId FK_Nullable
+        nvarchar(20) Shift
+        nvarchar(30) EmploymentStatus
+        decimal(18_2) MonthlyGrossSalary
+    }
+
+    Holidays {
+        int Id PK
+        date Date UK
+        nvarchar(150) Name
+    }
+
+    AttendanceRecords {
+        int Id PK
+        int EmployeeId FK
+        date Date
+        nvarchar(20) Status
+        time CheckInTime
+        time CheckOutTime
+        decimal(5_2) WorkedHours
+        bit IsLate
+        bit IsManualOverride
+    }
+
+    LeaveRequests {
+        int Id PK
+        int EmployeeId FK
+        nvarchar(20) LeaveType
+        date FromDate
+        date ToDate
+        nvarchar(500) Reason
+        nvarchar(20) Status
+        int ReviewedByUserId FK_Nullable
+        datetime2 ReviewedAt
+        nvarchar(500) ReviewerNotes
+    }
+
+    SalaryConfigurations {
+        int Id PK
+        nvarchar(100) ConfigName
+        bit IsActive
+        decimal(5_2) BasicPercent
+        decimal(5_2) HraPercent
+    }
+
+    SalaryComponents {
+        int Id PK
+        int SalaryConfigurationId FK
+        nvarchar(100) Name
+        nvarchar(20) ComponentType
+    }
+
+    PayrollRuns {
+        int Id PK
+        nvarchar(7) PayrollMonth UK
+        nvarchar(20) Status
+        int ProcessedByUserId FK_Nullable
+    }
+
+    Payslips {
+        int Id PK
+        int PayrollRunId FK
+        int EmployeeId FK
+        decimal(18_2) GrossEarnings
+        decimal(18_2) NetPay
+    }
 ```
 
 ---
@@ -103,6 +194,15 @@ erDiagram
 | `InsuranceDetails` | Stores patient insurance policies used in pre-authorizations | PK `Id`, FK `PatientId -> Patients.Id` (`Cascade`), Unique composite index on `(PatientId, PolicyNumber)` |
 | `PreAuthorizations` | Stores pre-authorization requests initiated by Front Desk | PK `Id`, Unique index on `RequestNumber` (`PA-YYYY-XXXX`), `EstimatedCost` as `decimal(18,2)`, FKs to `Patients` and `InsuranceDetails` (`Restrict`) |
 | `PreAuthorizationDocuments` | Metadata for uploaded supporting documents stored safely on disk | PK `Id`, FK `PreAuthorizationId -> PreAuthorizations.Id` (`Cascade`) |
+| `Departments` | Hospital organizational departments (7 seeded defaults) | PK `Id`, Unique index on `Name` |
+| `Employees` | Staff directory records with optional login link (`UserId`) | PK `Id`, Unique `EmployeeCode`, filtered unique `Email` and `UserId`, FK `DepartmentId -> Departments.Id` (`NoAction`) |
+| `Holidays` | Public holiday calendar dates excluded from working leave days | PK `Id`, Unique index on `Date` |
+| `AttendanceRecords` | Daily staff attendance punches, overrides, and leave sync rows | PK `Id`, Unique composite index on `(EmployeeId, Date)`, `WorkedHours` as `decimal(5,2)`, FK `EmployeeId` (`Cascade`) |
+| `LeaveRequests` | Employee leave requests and Admin approval/rejection audit | PK `Id`, FK `EmployeeId` (`Cascade`), FK `ReviewedByUserId -> Users.Id` (`SetNull`), Index `(Status, FromDate)` |
+| `SalaryConfigurations` | Payroll rule templates (Phase 1 foundation, upcoming UI) | PK `Id`, percentage & deduction threshold decimals |
+| `SalaryComponents` | Custom earnings/deductions under `SalaryConfigurations` | PK `Id`, FK `SalaryConfigurationId` (`Cascade`) |
+| `PayrollRuns` | Monthly payroll batch summary (Phase 1 foundation, upcoming UI) | PK `Id`, Unique `PayrollMonth` (`YYYY-MM`), FK `ProcessedByUserId -> Users.Id` (`SetNull`) |
+| `Payslips` | Individual employee payslip breakdown per `PayrollRun` | PK `Id`, Unique `(PayrollRunId, EmployeeId)`, FKs to `PayrollRuns` (`Cascade`) and `Employees` (`NoAction`) |
 
 ---
 
@@ -118,12 +218,24 @@ erDiagram
    Each pre-authorization references the `InsuranceDetail` record (`PreAuthorizations.InsuranceDetailId`) used for that request.
 5. **`PreAuthorizations` (1) → `PreAuthorizationDocuments` (Many)**
    A pre-authorization request may have zero or more uploaded supporting documents. Deleting a pre-authorization cascades to its document metadata rows.
+6. **`Departments` (1) → `Employees` (Many)**
+   Every employee belongs to one hospital department via `Employees.DepartmentId` (`NoAction` protects departments with assigned employees).
+7. **`Users` (0..1) ↔ `Employees` (0..1)**
+   `Employees.UserId` is nullable with a filtered unique index (`WHERE UserId IS NOT NULL`), allowing employees without login credentials to exist cleanly while reusing `Users` when linked (`SetNull` on delete).
+8. **`Employees` (1) → `AttendanceRecords` (Many)**
+   Stores one attendance record per employee per date via unique index `(EmployeeId, Date)`.
+9. **`Employees` (1) → `LeaveRequests` (Many) & `Users` (0..1) → `LeaveRequests` (Many)**
+   Tracks employee leave submissions (`EmployeeId`, `Cascade`) and optional Admin reviewer (`ReviewedByUserId`, `SetNull`).
+10. **`SalaryConfigurations` (1) → `SalaryComponents` (Many)**, **`PayrollRuns` (1) → `Payslips` (Many)**, and **`Employees` (1) → `Payslips` (Many)**
+   Normalized Phase 1 foundation tables reserved for upcoming Salary Setup and Payroll phases.
 
 ---
 
 ## 4. EF Core Migration Commands
 
-Run from the `backend/` folder:
+Applied migrations in `HealthcareManagement.Infrastructure/Migrations/`:
+1. `InitialCreate` — Core Auth + Front Desk tables (`Roles`, `Users`, `Patients`, `InsuranceDetails`, `PreAuthorizations`, `PreAuthorizationDocuments`)
+2. `AddHrmsFoundation` — All 9 HRMS tables & indexes (matching scripts in `Database/Scripts/`)
 
 ```bash
 # Add a new migration (InitialCreate is already generated)

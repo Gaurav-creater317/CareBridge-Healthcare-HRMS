@@ -4,14 +4,14 @@
 
 The backend follows a clean, four-project layered architecture designed to be straightforward for a trainee developer to read, maintain, and explain:
 
-1. **HealthcareManagement.Domain** — Contains only core C# entities (`Role`, `User`, `Patient`, `InsuranceDetail`, `PreAuthorization`, `PreAuthorizationDocument`), enums (`UserRole`, `Gender`, `PreAuthorizationStatus`), and `BaseEntity`. It has **zero** external package dependencies.
-2. **HealthcareManagement.Application** — Contains DTOs, custom exception types (`NotFoundException`, `ConflictException`, `ValidationException`, `UnauthorizedException`), validator helpers (`PatientValidator`, `PreAuthorizationValidator`), repository/service interfaces, and business service implementations (`AuthService`, `DashboardService`, `PatientService`, `PreAuthorizationService`).
+1. **HealthcareManagement.Domain** — Contains only core C# entities (`Role`, `User`, `Patient`, `InsuranceDetail`, `PreAuthorization`, `PreAuthorizationDocument`, plus HRMS entities `Department`, `Employee`, `Holiday`, `AttendanceRecord`, `LeaveRequest`, `SalaryConfiguration`, `SalaryComponent`, `PayrollRun`, `Payslip`), enums (`UserRole`, `Gender`, `PreAuthorizationStatus`, `EmployeeShift`, `EmploymentStatus`, `AttendanceStatus`, `LeaveType`, `LeaveStatus`, `SalaryComponentType`, `SalaryCalculationMode`, `PayrollStatus`), and `BaseEntity`. It has **zero** external package dependencies.
+2. **HealthcareManagement.Application** — Contains DTOs, custom exception types (`NotFoundException`, `ConflictException`, `ValidationException`, `UnauthorizedException`), validator helpers (`PatientValidator`, `PreAuthorizationValidator`, `EmployeeValidator`, `AttendanceValidator`, `LeaveRequestValidator`), repository/service interfaces, and business service implementations (`AuthService`, `DashboardService`, `PatientService`, `PreAuthorizationService`, `EmployeeService`, `AttendanceService`, `LeaveRequestService`).
 3. **HealthcareManagement.Infrastructure** — Implements data access with EF Core (`ApplicationDbContext`, Fluent API `Configurations/`, `Repositories/`, `Migrations/`, `DbSeeder`) and external/infrastructure concerns (`JwtTokenGenerator`, `PasswordHasherService`, `LocalFileStorageService`, `AiDocumentExtractorService`).
 4. **HealthcareManagement.API** — Thin ASP.NET Core controllers, centralized `ExceptionHandlingMiddleware`, dependency injection & JWT setup in `Extensions/`, `Program.cs`, and `appsettings.json`.
 
 ### Key Design Decisions
 - **No unnecessary abstractions**: Instead of MediatR, CQRS, AutoMapper, or generic repositories, each domain area has explicit, readable services and repositories.
-- **Role Extensibility**: `UserRole` enum and the `Roles` table define `Doctor`, `Patient`, `Admin`, and `FrontDesk`. Front Desk controllers enforce `[Authorize(Roles = "FrontDesk")]`. Future modules can add their own controllers and `[Authorize(Roles = "...")]` attributes without altering existing code.
+- **Role Extensibility**: `UserRole` enum and the `Roles` table define `Doctor`, `Patient`, `Admin`, and `FrontDesk`. Front Desk controllers enforce `[Authorize(Roles = "FrontDesk")]`, and HRMS controllers enforce `[Authorize(Roles = "Admin")]`. Future `Doctor` and `Patient` modules can add their own controllers and `[Authorize(Roles = "...")]` attributes without altering existing code.
 - **Centralized Error Handling**: `ExceptionHandlingMiddleware` catches `AppException` subclasses and unhandled errors, returning consistent `{ statusCode, message, errors }` JSON responses without logging sensitive patient payloads.
 
 ---
@@ -87,3 +87,39 @@ The backend follows a clean, four-project layered architecture designed to be st
 4. **How .NET communicates with SQL Server**: `PreAuthorizationService` verifies the patient exists, reuses or creates an `InsuranceDetail` row for `(PatientId, PolicyNumber)`, inserts `PreAuthorization` with `Status = Pending`, and inserts `PreAuthorizationDocuments` rows storing generated safe filenames while binary files are saved outside web root in `App_Data/uploads`.
 5. **How business logic works**: Validates cost > 0, request date within +/- 1 year, and up to 5 supporting files (`.pdf`, `.png`, `.jpg`, `.jpeg`, `.txt`, max 5 MB each).
 6. **How to test it**: Select a patient, enter insurance and procedure details, optionally attach a `.pdf` or `.txt` file, submit, verify the `PA-YYYY-XXXX` request appears with `Pending` status, and click **View** -> **Download** to verify protected document retrieval.
+
+---
+
+### Module 6: HRMS Employee Management (`Admin` Role — Phase 2)
+1. **What it does**: Enables HRMS Administrators (`/hrms/employees`) to view, search, filter, create, edit, and activate/deactivate hospital staff records across seeded departments while keeping `UserId` optional for employees without login accounts.
+2. **Why its files exist**:
+   - Backend: `EmployeesController.cs`, `EmployeeService.cs`, `EmployeeValidator.cs`, `EmployeeRepository.cs`, `Employee/*.cs` DTOs.
+   - Frontend: `EmployeeList.jsx`, `AddEmployee.jsx`, `EditEmployee.jsx`, `EmployeeDetails.jsx`, `EmployeeForm.jsx`, `employeeService.js`.
+3. **How React communicates with .NET**: `EmployeeList.jsx` debounces search and requests `GET /api/employees` with department/status filters and pagination; forms send JSON to `POST /api/employees`, `PUT /api/employees/{id}`, and `PATCH /api/employees/{id}/status`.
+4. **How .NET communicates with SQL Server**: `EmployeeRepository` queries `Employees` joined with `Departments` (`ApplicationDbContext`) and persists unique `EmployeeCode` and optional `Email`/`UserId` links.
+5. **How business logic works**: `EmployeeValidator` validates required fields, valid `DepartmentId`, joining date, shift (`Day`/`Night`), gross salary > 0, and `EmployeeService` prevents duplicate `EmployeeCode`, email, or identity conflicts (`409 Conflict`).
+6. **How to test it**: Sign in as `admin`, create an employee under `/hrms/employees/new`, test duplicate `EmployeeCode` rejection (`409`), filter by department/status, edit details, and toggle Activate/Deactivate.
+
+---
+
+### Module 7: HRMS Attendance Management (`Admin` Role — Phase 3)
+1. **What it does**: Manages daily staff attendance (`/hrms/attendance`) with real-time overview StatCards, Check-In / Check-Out punches, manual marking and regularization (`IsManualOverride`), Monthly Attendance View with `Holidays` & `WeeklyOff`, and CSV Template / Import / Export.
+2. **Why its files exist**:
+   - Backend: `AttendanceController.cs`, `AttendanceService.cs`, `AttendanceValidator.cs`, `AttendanceRepository.cs`, `AttendanceDtos.cs`.
+   - Frontend: `Attendance.jsx`, `AttendanceFormModal.jsx`, `MonthlyAttendancePanel.jsx`, `attendanceService.js`.
+3. **How React communicates with .NET**: `Attendance.jsx` loads daily summary/rows via `GET /api/hrms/attendance`, submits punches/overrides via `check-in`, `check-out`, `POST`, and `PUT`, fetches monthly breakdowns via `monthly-summary`, and streams `.csv` files for import/export.
+4. **How .NET communicates with SQL Server**: `AttendanceRepository` reads/writes `AttendanceRecords` (enforcing unique `(EmployeeId, Date)`), active `Employees`, and `Holidays` via `ApplicationDbContext`.
+5. **How business logic works**: `AttendanceValidator` calculates `WorkedHours` and shift-aware `IsLate` cutoffs (`Day` shift `09:00 AM–06:00 PM` with `09:15 AM` cutoff; `Night` shift `09:00 PM–06:00 AM` with `09:15 PM` cutoff and cross-midnight wrap up to 16h), rejects future dates or inactive employees, and validates CSV batches atomically.
+6. **How to test it**: Punch Check-In & Check-Out for Day and Night employees, verify `WorkedHours` and `Late` badges, inspect Monthly Attendance View, and upload a CSV from `CSV Template` on an unmarked date.
+
+---
+
+### Module 8: HRMS Leave Requests Management (`Admin` Role — Phase 4)
+1. **What it does**: Provides Admin-assisted leave submission (`/hrms/leaves`), search and multi-filter listing, request details modal, and atomic Approve / Reject review workflows synchronized with Attendance Management.
+2. **Why its files exist**:
+   - Backend: `LeaveRequestsController.cs`, `LeaveRequestService.cs`, `LeaveRequestValidator.cs`, `LeaveRequestRepository.cs`, `LeaveRequestDtos.cs`.
+   - Frontend: `LeaveRequests.jsx`, `LeaveApplyModal.jsx`, `LeaveReviewModal.jsx`, `leaveService.js`.
+3. **How React communicates with .NET**: `LeaveRequests.jsx` fetches requests and live counts from `GET /api/hrms/leaves`, submits new leaves to `POST /api/hrms/leaves`, and triggers `PUT /api/hrms/leaves/{id}/approve` or `reject` after confirmation.
+4. **How .NET communicates with SQL Server**: `LeaveRequestRepository` queries `LeaveRequests` joined with `Employees`, `Departments`, and `Users` (`ReviewedByUser`), and executes `ApproveWithAttendanceTransactionAsync` inside a database transaction (`BeginTransactionAsync`).
+5. **How business logic works**: `LeaveRequestValidator` computes working leave days excluding Sundays and `Holidays`, prevents overlapping `Pending`/`Approved` requests (`409 Conflict`), ensures only `Pending` requests can transition, and during approval atomically updates `LeaveRequest.Status` while inserting `PaidLeave` attendance rows without overwriting existing `Present` or manual attendance records.
+6. **How to test it**: Apply leave spanning an existing `Present` date and a Sunday, verify overlap rejection, reject one request (confirm Attendance stays untouched), and approve another (confirm `PaidLeave` appears only on eligible unmarked working days).

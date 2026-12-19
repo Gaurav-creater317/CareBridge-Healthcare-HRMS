@@ -3,7 +3,7 @@
 **Base URL (Development):** `http://localhost:5122/api`  
 **Swagger UI:** `http://localhost:5122/swagger`
 
-All Front Desk endpoints require an `Authorization: Bearer <jwt_token>` header issued by `POST /api/auth/login` for a user with the `FrontDesk` role.
+All protected endpoints require an `Authorization: Bearer <jwt_token>` header issued by `POST /api/auth/login` (`FrontDesk` role for Front Desk APIs, `Admin` role for HRMS APIs).
 
 ---
 
@@ -134,3 +134,97 @@ All Front Desk endpoints require an `Authorization: Bearer <jwt_token>` header i
 ### `GET /api/preauthorizations/{id}/documents/{docId}`
 - **Access:** `[Authorize(Roles = "FrontDesk")]`
 - **Responses:** `200 OK` (binary file stream), `404 Not Found`.
+
+---
+
+## 6. HRMS Employee Management (`Admin` Role)
+
+### `GET /api/employees`
+- **Access:** `[Authorize(Roles = "Admin")]`
+- **Query Parameters:** `page`, `pageSize`, `search` (EmployeeCode or name), `departmentId`, `status` (`Active`, `Inactive`, `OnLeave`, `Resigned`).
+- **Response (`200 OK`):** `PagedResultDto<EmployeeResponseDto>`.
+
+### `GET /api/employees/departments`
+- **Access:** `[Authorize(Roles = "Admin")]`
+- **Response (`200 OK`):** List of active departments (`DepartmentDto[]`).
+
+### `GET /api/employees/{id}`
+- **Access:** `[Authorize(Roles = "Admin")]`
+- **Responses:** `200 OK` (`EmployeeResponseDto`), `404 Not Found`.
+
+### `POST /api/employees`
+- **Access:** `[Authorize(Roles = "Admin")]`
+- **Request Body:** `CreateEmployeeDto` (`employeeCode`, `firstName`, `lastName`, `email`, `phone`, `designation`, `departmentId`, `shift`, `monthlyGrossSalary`, `dateOfJoining`, `employmentStatus`, optional `userId`).
+- **Responses:** `201 Created`, `400 Bad Request`, `409 Conflict` (duplicate EmployeeCode or email).
+
+### `PUT /api/employees/{id}`
+- **Access:** `[Authorize(Roles = "Admin")]`
+- **Request Body:** `UpdateEmployeeDto`.
+- **Responses:** `200 OK`, `400 Bad Request`, `404 Not Found`, `409 Conflict`.
+
+### `PATCH /api/employees/{id}/status`
+- **Access:** `[Authorize(Roles = "Admin")]`
+- **Request Body:** `{ "employmentStatus": "Active" | "Inactive" | "OnLeave" | "Resigned" }`.
+- **Responses:** `200 OK`, `400 Bad Request`, `404 Not Found`.
+
+---
+
+## 7. HRMS Attendance Management (`Admin` Role)
+
+### `GET /api/hrms/attendance`
+- **Access:** `[Authorize(Roles = "Admin")]`
+- **Query Parameters:** `date` (`YYYY-MM-DD`), `search`, `departmentId`, `status` (`Present`, `Absent`, `HalfDay`, `PaidLeave`, `NotMarked`).
+- **Response (`200 OK`):** `AttendanceOverviewResponseDto` (summary counts + daily items).
+
+### `GET /api/hrms/attendance/range` & `GET /api/hrms/attendance/employee/{employeeId}` & `GET /api/hrms/attendance/{id}`
+- **Access:** `[Authorize(Roles = "Admin")]`
+- **Responses:** `200 OK`, `400 Bad Request`, `404 Not Found`.
+
+### `GET /api/hrms/attendance/monthly-summary`
+- **Access:** `[Authorize(Roles = "Admin")]`
+- **Query Parameters:** `employeeId`, `year`, `month`.
+- **Response (`200 OK`):** `MonthlyAttendanceSummaryDto` (totals + day-by-day calendar with `Holiday` & `WeeklyOff`).
+
+### `POST /api/hrms/attendance/check-in` & `POST /api/hrms/attendance/check-out`
+- **Access:** `[Authorize(Roles = "Admin")]`
+- **Behavior:** Records check-in (`Present`, shift late check: `> 09:15` Day / `> 21:15` Night) or check-out (computes `WorkedHours` including overnight Night shift up to 16h; blocks out-of-shift-window times).
+- **Responses:** `201 Created` / `200 OK`, `400 Bad Request`, `404 Not Found`, `409 Conflict` (duplicate punch).
+
+### `POST /api/hrms/attendance` & `PUT /api/hrms/attendance/{id}`
+- **Access:** `[Authorize(Roles = "Admin")]`
+- **Behavior:** Manual mark or regularize attendance (`IsManualOverride = true`).
+
+### `POST /api/hrms/attendance/import` & `GET /api/hrms/attendance/export`
+- **Access:** `[Authorize(Roles = "Admin")]`
+- **Behavior:** Atomic bulk `.csv` import (`EmployeeCode,Date,Status,CheckInTime,CheckOutTime,Remarks`) and filtered `.csv` export.
+
+---
+
+## 8. HRMS Leave Requests Management (`Admin` Role)
+
+### `GET /api/hrms/leaves`
+- **Access:** `[Authorize(Roles = "Admin")]`
+- **Query Parameters:** `search`, `departmentId`, `leaveType` (`Sick`, `Casual`, `Earned`, `Unpaid`), `status` (`Pending`, `Approved`, `Rejected`), `fromDate`, `toDate`.
+- **Response (`200 OK`):** `LeaveListResponseDto` (total/pending/approved/rejected counts + filtered `LeaveRequestDto[]`).
+
+### `GET /api/hrms/leaves/{id}`
+- **Access:** `[Authorize(Roles = "Admin")]`
+- **Responses:** `200 OK` (`LeaveRequestDto`), `404 Not Found`.
+
+### `POST /api/hrms/leaves`
+- **Access:** `[Authorize(Roles = "Admin")]`
+- **Request Body:** `CreateLeaveRequestDto` (`employeeId`, `leaveType`, `fromDate`, `toDate`, `reason`).
+- **Behavior:** Validates active employee, working days excluding Sundays & `Holidays`, and prevents overlapping `Pending`/`Approved` requests.
+- **Responses:** `201 Created`, `400 Bad Request`, `404 Not Found`, `409 Conflict`.
+
+### `PUT /api/hrms/leaves/{id}/approve`
+- **Access:** `[Authorize(Roles = "Admin")]`
+- **Request Body:** `ApproveLeaveRequestDto` (optional `reviewerNotes`).
+- **Behavior:** Atomically approves a `Pending` request inside a SQL Server transaction and marks unmarked eligible working days as `PaidLeave` in `AttendanceRecords` (preserving existing `Present`/manual attendance rows).
+- **Responses:** `200 OK` (`LeaveApprovalResultDto`), `404 Not Found`, `409 Conflict`.
+
+### `PUT /api/hrms/leaves/{id}/reject`
+- **Access:** `[Authorize(Roles = "Admin")]`
+- **Request Body:** `RejectLeaveRequestDto` (required `reviewerNotes`).
+- **Behavior:** Atomically rejects a `Pending` request without modifying `AttendanceRecords`.
+- **Responses:** `200 OK` (`LeaveRequestDto`), `400 Bad Request`, `404 Not Found`, `409 Conflict`.

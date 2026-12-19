@@ -39,7 +39,8 @@ dotnet ef database update --project HealthcareManagement.Infrastructure --startu
 
 When `HealthcareManagement.API` starts, `Program.cs` also runs `MigrateAsync()` and `DbSeeder.SeedAsync()`:
 - Seeds the 4 roles (`Doctor`, `Patient`, `Admin`, `FrontDesk`)
-- Seeds the development Front Desk user (`frontdesk` / `FrontDesk@123`)
+- Seeds the development Front Desk user (`frontdesk` / `FrontDesk@123`) and HRMS Admin user (`admin` / `Admin@123`)
+- Seeds 7 default hospital departments (`Medical`, `Nursing`, `Pharmacy`, `Laboratory`, `Radiology`, `Admin`, `Support`)
 - Seeds 3 synthetic sample patients if the `Patients` table is empty
 
 ---
@@ -66,17 +67,24 @@ npm run dev
 
 ## 5. Development Login Credentials
 
-- **Username:** `frontdesk` (or `frontdesk@healthcare.local`)
-- **Password:** `FrontDesk@123`
+- **Front Desk Role:** Username `frontdesk` (or `frontdesk@healthcare.local`) | Password `FrontDesk@123` -> `/frontdesk/dashboard`
+- **Admin Role (HRMS):** Username `admin` (or `admin@healthcare.local`) | Password `Admin@123` -> `/hrms/employees`
 
 ---
 
 ## 6. Verification Checklist
 
+### Front Desk Module (`frontdesk`)
 1. **Unauthorized Access:** Open `http://localhost:5173/frontdesk/dashboard` while logged out -> redirects to `/login`. Calling `GET http://localhost:5122/api/dashboard/frontdesk` without a JWT returns `401 Unauthorized`.
 2. **Front Desk Login:** Sign in with `frontdesk` / `FrontDesk@123` -> navigates to `/frontdesk/dashboard`.
 3. **Dashboard Statistics:** Confirm counts and recent registrations match SQL Server data.
 4. **Manual Patient Registration:** Submit `/frontdesk/register` -> verifies validation, assigns `PAT-YYYY-XXXX`, persists in SQL Server, and blocks duplicate email/identity with `409 Conflict`.
-5. **AI-Assisted Registration:** Open `/frontdesk/ai-register`, click **Download Synthetic Sample (.txt)**, upload it, click **Extract Patient Details**, review/edit the populated form, and click **Confirm & Register Patient**.
+5. **AI-Assisted Registration:** Open `/frontdesk/ai-register`, click **Download Synthetic Sample (.txt)** (or upload a form `.png`/`.jpg` when Groq AI key is configured), click **Extract Patient Details**, review/edit the populated form, and click **Confirm & Register Patient**.
 6. **Patient Demographics:** Search by Patient ID, name, or phone number on `/frontdesk/patients`; test sorting and pagination; open Patient Details and Edit Demographics.
 7. **Pre-Authorization:** Open `/frontdesk/preauthorization`, select an existing patient, fill insurance/procedure/cost details, optionally attach a document, submit (`PA-YYYY-XXXX`, status `Pending`), and inspect/download from the submitted requests table.
+
+### HRMS Module (`admin` — Phases 1 to 4)
+8. **Role Isolation:** Log in as `frontdesk` and attempt `http://localhost:5173/hrms/employees` -> blocked/redirected; API returns `403 Forbidden`.
+9. **Employee Management (`/hrms/employees`):** Create an employee (with `Day` or `Night` shift), test duplicate `EmployeeCode` rejection (`409 Conflict`), search/filter by department/status, edit details, and Activate/Deactivate.
+10. **Attendance Management (`/hrms/attendance`):** Record Check-In & Check-Out (Day `09:00 AM–06:00 PM` / Night `09:00 PM–06:00 AM`), test manual Mark/Edit (`IsManualOverride`), inspect **Monthly Attendance View**, and test **CSV Template / Import / Export**.
+11. **Leave Requests Management (`/hrms/leaves`):** Submit an Admin-assisted leave request, test overlap & Sunday-only rejection, reject a request (verify Attendance stays unchanged), and approve a request (verify unmarked working days become `PaidLeave` while existing `Present` records are preserved).
