@@ -10,6 +10,8 @@ export default function HRMSLayout() {
   let pageTitle = 'HRMS Employee Directory';
   if (location.pathname.startsWith('/hrms/attendance')) {
     pageTitle = 'Attendance Management';
+  } else if (location.pathname.startsWith('/hrms/leaves')) {
+    pageTitle = 'Leave Requests Management';
   } else if (location.pathname === '/hrms/employees/new') {
     pageTitle = 'Add New Employee';
   } else if (location.pathname.includes('/edit')) {

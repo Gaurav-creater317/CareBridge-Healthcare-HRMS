@@ -1,9 +1,10 @@
 import { NavLink, useNavigate } from 'react-router-dom';
-import { Users, UserPlus, CalendarCheck, LogOut, HeartPulse, X } from 'lucide-react';
+import { Users, UserPlus, CalendarCheck, CalendarOff, LogOut, HeartPulse, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 const workforceItems = [
   { label: 'Attendance', to: '/hrms/attendance', icon: CalendarCheck, end: true },
+  { label: 'Leave Requests', to: '/hrms/leaves', icon: CalendarOff, end: true },
 ];
 
 const directoryItems = [
