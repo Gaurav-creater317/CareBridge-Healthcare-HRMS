@@ -87,6 +87,12 @@ public static class DbSeeder
             await context.SaveChangesAsync(cancellationToken);
         }
 
+        if (!await context.SalaryConfigurations.AnyAsync(cancellationToken))
+        {
+            context.SalaryConfigurations.Add(new SalaryConfiguration());
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
         if (!await context.Patients.AnyAsync(cancellationToken))
         {
             var year = DateTime.UtcNow.Year;

@@ -123,3 +123,15 @@ The backend follows a clean, four-project layered architecture designed to be st
 4. **How .NET communicates with SQL Server**: `LeaveRequestRepository` queries `LeaveRequests` joined with `Employees`, `Departments`, and `Users` (`ReviewedByUser`), and executes `ApproveWithAttendanceTransactionAsync` inside a database transaction (`BeginTransactionAsync`).
 5. **How business logic works**: `LeaveRequestValidator` computes working leave days excluding Sundays and `Holidays`, prevents overlapping `Pending`/`Approved` requests (`409 Conflict`), ensures only `Pending` requests can transition, and during approval atomically updates `LeaveRequest.Status` while inserting `PaidLeave` attendance rows without overwriting existing `Present` or manual attendance records.
 6. **How to test it**: Apply leave spanning an existing `Present` date and a Sunday, verify overlap rejection, reject one request (confirm Attendance stays untouched), and approve another (confirm `PaidLeave` appears only on eligible unmarked working days).
+
+---
+
+### Module 9: HRMS Salary Setup Management (`Admin` Role — Phase 5)
+1. **What it does**: Allows HRMS Administrators (`/hrms/salary-setup`) to configure hospital-wide salary percentages (`Basic`, `HRA`, `Special Allowance` balance), Overtime and Night Shift allowances, statutory toggles (`PF`, `ESI`, `Professional Tax`, `TDS`), reusable Earning/Deduction `SalaryComponents`, and per-employee `MonthlyGrossSalary` structures without processing monthly payroll runs.
+2. **Why its files exist**:
+   - Backend: `SalaryConfigurationController.cs`, `SalaryComponentsController.cs`, `EmployeeSalariesController.cs`, `SalarySetupService.cs`, `SalarySetupValidator.cs`, `SalarySetupRepository.cs`, `SalarySetupDtos.cs`.
+   - Frontend: `SalarySetup.jsx`, `SalaryConfigurationPanel.jsx`, `SalaryComponentModal.jsx`, `EmployeeSalaryModal.jsx`, `salaryService.js`.
+3. **How React communicates with .NET**: `SalarySetup.jsx` loads active configuration, components, and employee salary structures on mount via `/api/hrms/salary-configuration`, `/api/hrms/salary-components`, and `/api/hrms/employee-salaries`, and dispatches `PUT`, `POST`, and `PATCH` requests with confirmation dialogs.
+4. **How .NET communicates with SQL Server**: `SalarySetupRepository` reads and updates `SalaryConfigurations`, `SalaryComponents`, and `Employees` (`MonthlyGrossSalary`) via `ApplicationDbContext`, while `DbSeeder` ensures a default `SalaryConfiguration` row exists on startup.
+5. **How business logic works**: `SalarySetupValidator` enforces `BasicPercent + HraPercent <= 100`, valid OT bounds (`1–24` hrs, `1–10x`), non-negative statutory thresholds, and component `PercentOfGross <= 100%`; `SalarySetupService` prevents duplicate component names (`409 Conflict`) and dynamically projects Basic / HRA / Special Allowance amounts per employee without altering historical `Payslip` records.
+6. **How to test it**: Edit `Basic %` / `HRA %` and toggle PF in **Salary Configuration**, add/edit/deactivate custom components in **Salary Components**, and update an employee's Monthly Gross in **Employee Salary Structure**.

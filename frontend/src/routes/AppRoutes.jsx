@@ -17,6 +17,7 @@ import EditEmployee from '../pages/hrms/EditEmployee';
 import EmployeeDetails from '../pages/hrms/EmployeeDetails';
 import Attendance from '../pages/hrms/Attendance';
 import LeaveRequests from '../pages/hrms/LeaveRequests';
+import SalarySetup from '../pages/hrms/SalarySetup';
 
 function ProtectedFrontDeskRoute() {
   const { user, loading, isAuthenticated } = useAuth();
@@ -91,6 +92,7 @@ export default function AppRoutes() {
           <Route path="employees/:id/edit" element={<EditEmployee />} />
           <Route path="attendance" element={<Attendance />} />
           <Route path="leaves" element={<LeaveRequests />} />
+          <Route path="salary-setup" element={<SalarySetup />} />
         </Route>
       </Route>
 

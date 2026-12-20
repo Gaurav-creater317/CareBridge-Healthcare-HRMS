@@ -228,3 +228,27 @@ All protected endpoints require an `Authorization: Bearer <jwt_token>` header is
 - **Request Body:** `RejectLeaveRequestDto` (required `reviewerNotes`).
 - **Behavior:** Atomically rejects a `Pending` request without modifying `AttendanceRecords`.
 - **Responses:** `200 OK` (`LeaveRequestDto`), `400 Bad Request`, `404 Not Found`, `409 Conflict`.
+
+---
+
+## 9. HRMS Salary Setup Management (`Admin` Role)
+
+### `GET /api/hrms/salary-configuration` & `PUT /api/hrms/salary-configuration`
+- **Access:** `[Authorize(Roles = "Admin")]`
+- **Behavior:** Reads or updates the active `SalaryConfiguration` (`BasicPercent`, `HraPercent`, `OtStartsAfterHours`, `OtMultiplier`, `NightShiftAllowance`, plus `PF`, `ESI`, `ProfessionalTax`, and `TDS` enable/rate/limit fields). Enforces `BasicPercent + HraPercent <= 100%`.
+- **Responses:** `200 OK` (`SalaryConfigurationDto`), `400 Bad Request`.
+
+### `GET /api/hrms/salary-components` & `GET /api/hrms/salary-components/{id}`
+- **Access:** `[Authorize(Roles = "Admin")]`
+- **Query Parameters:** `search`, `componentType` (`Earning`, `Deduction`), `isActive` (`true`, `false`).
+- **Responses:** `200 OK`, `400 Bad Request`, `404 Not Found`.
+
+### `POST /api/hrms/salary-components`, `PUT /api/hrms/salary-components/{id}`, & `PATCH /api/hrms/salary-components/{id}/status`
+- **Access:** `[Authorize(Roles = "Admin")]`
+- **Behavior:** Creates/updates custom salary components (`Fixed` or `PercentOfGross`, `<= 100%` for percentage mode), blocks duplicate component names (`409 Conflict`), and toggles `IsActive`.
+- **Responses:** `201 Created` / `200 OK`, `400 Bad Request`, `404 Not Found`, `409 Conflict`.
+
+### `GET /api/hrms/employee-salaries` & `PATCH /api/hrms/employee-salaries/{employeeId}`
+- **Access:** `[Authorize(Roles = "Admin")]`
+- **Behavior:** Lists existing employees with `MonthlyGrossSalary` and derived Basic/HRA/Special Allowance breakdown, and updates an employee's `MonthlyGrossSalary` in `dbo.Employees`.
+- **Responses:** `200 OK`, `400 Bad Request`, `404 Not Found`.
