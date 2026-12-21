@@ -1,11 +1,12 @@
 import { NavLink, useNavigate } from 'react-router-dom';
-import { Users, UserPlus, CalendarCheck, CalendarOff, SlidersHorizontal, LogOut, HeartPulse, X } from 'lucide-react';
+import { Users, UserPlus, CalendarCheck, CalendarOff, SlidersHorizontal, Wallet, LogOut, HeartPulse, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 const workforceItems = [
   { label: 'Attendance', to: '/hrms/attendance', icon: CalendarCheck, end: true },
   { label: 'Leave Requests', to: '/hrms/leaves', icon: CalendarOff, end: true },
   { label: 'Salary Setup', to: '/hrms/salary-setup', icon: SlidersHorizontal, end: true },
+  { label: 'Payroll & Payslips', to: '/hrms/payroll', icon: Wallet, end: false },
 ];
 
 const directoryItems = [
@@ -55,7 +56,7 @@ export default function HRMSSidebar({ isOpen, onClose }) {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200 flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200 flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 print:hidden ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >

@@ -135,3 +135,15 @@ The backend follows a clean, four-project layered architecture designed to be st
 4. **How .NET communicates with SQL Server**: `SalarySetupRepository` reads and updates `SalaryConfigurations`, `SalaryComponents`, and `Employees` (`MonthlyGrossSalary`) via `ApplicationDbContext`, while `DbSeeder` ensures a default `SalaryConfiguration` row exists on startup.
 5. **How business logic works**: `SalarySetupValidator` enforces `BasicPercent + HraPercent <= 100`, valid OT bounds (`1–24` hrs, `1–10x`), non-negative statutory thresholds, and component `PercentOfGross <= 100%`; `SalarySetupService` prevents duplicate component names (`409 Conflict`) and dynamically projects Basic / HRA / Special Allowance amounts per employee without altering historical `Payslip` records.
 6. **How to test it**: Edit `Basic %` / `HRA %` and toggle PF in **Salary Configuration**, add/edit/deactivate custom components in **Salary Components**, and update an employee's Monthly Gross in **Employee Salary Structure**.
+
+---
+
+### Module 10: HRMS Payroll & Payslips Management (`Admin` Role — Phase 6)
+1. **What it does**: Enables HRMS Administrators (`/hrms/payroll`, `/hrms/payroll/:id`, `/hrms/payslips/:id`) to generate monthly `PayrollRun` records from SQL Server Attendance, approved Leaves, and Salary Setup rules, transition payrolls through `Draft -> Locked -> Approved -> Disbursed`, review employee payslips, print clean slips, and download PDF files.
+2. **Why its files exist**:
+   - Backend: `PayrollController.cs`, `PayslipsController.cs`, `PayrollService.cs`, `PayrollCalculator.cs`, `PayrollRepository.cs`, `PayslipPdfGeneratorService.cs`, `PayrollDtos.cs`.
+   - Frontend: `Payroll.jsx`, `PayrollDetails.jsx`, `PayslipDetails.jsx`, `payrollService.js`.
+3. **How React communicates with .NET**: `Payroll.jsx` posts `{ year, month }` to `POST /api/hrms/payroll/generate`, `PayrollDetails.jsx` calls `recalculate`, `lock`, `approve`, and `disburse` endpoints with confirmation dialogs, and `PayslipDetails.jsx` fetches immutable payslip snapshots and streams `application/pdf` blobs from `/api/hrms/payslips/{id}/download`.
+4. **How .NET communicates with SQL Server**: `PayrollRepository` persists `PayrollRuns` and `Payslips` atomically inside `BeginTransactionAsync()`, enforces duplicate period protection via the unique index on `PayrollMonth`, and guards workflow transitions via atomic `ExecuteUpdateAsync`.
+5. **How business logic works**: `PayrollCalculator` uses `decimal` financial math to compute LOP (`Absent + 0.5 * HalfDay`), pro-rated earnings, OT, Night Shift allowance, active custom components, and configured statutory deductions (`PF`, `ESI`, `PT`, `TDS`), saving immutable snapshot columns in `dbo.Payslips`.
+6. **How to test it**: Generate payroll for `December 2026`, test duplicate rejection (`409`), step through `Draft -> Recalculate -> Lock -> Approve -> Disburse`, update an employee's gross salary to confirm historical payslips stay unchanged, and download/print a PDF payslip.

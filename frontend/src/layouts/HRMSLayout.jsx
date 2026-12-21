@@ -14,6 +14,10 @@ export default function HRMSLayout() {
     pageTitle = 'Leave Requests Management';
   } else if (location.pathname.startsWith('/hrms/salary-setup')) {
     pageTitle = 'Salary Setup & Structure';
+  } else if (location.pathname.startsWith('/hrms/payroll')) {
+    pageTitle = 'Payroll Management';
+  } else if (location.pathname.startsWith('/hrms/payslips')) {
+    pageTitle = 'Employee Payslip';
   } else if (location.pathname === '/hrms/employees/new') {
     pageTitle = 'Add New Employee';
   } else if (location.pathname.includes('/edit')) {

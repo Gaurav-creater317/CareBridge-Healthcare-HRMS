@@ -252,3 +252,27 @@ All protected endpoints require an `Authorization: Bearer <jwt_token>` header is
 - **Access:** `[Authorize(Roles = "Admin")]`
 - **Behavior:** Lists existing employees with `MonthlyGrossSalary` and derived Basic/HRA/Special Allowance breakdown, and updates an employee's `MonthlyGrossSalary` in `dbo.Employees`.
 - **Responses:** `200 OK`, `400 Bad Request`, `404 Not Found`.
+
+---
+
+## 10. HRMS Payroll & Payslips Management (`Admin` Role)
+
+### `GET /api/hrms/payroll` & `GET /api/hrms/payroll/{id}`
+- **Access:** `[Authorize(Roles = "Admin")]`
+- **Query Parameters:** `year`, `month`, `status` on list; `search`, `departmentId` on `{id}` details.
+- **Responses:** `200 OK`, `400 Bad Request`, `404 Not Found`.
+
+### `POST /api/hrms/payroll/generate` & `POST /api/hrms/payroll/{id}/recalculate`
+- **Access:** `[Authorize(Roles = "Admin")]`
+- **Behavior:** Generates a new `Draft` payroll run + immutable employee `Payslips` inside a SQL Server transaction (`409 Conflict` if period already exists); `recalculate` refreshes a `Draft` run (`409 Conflict` once `Locked`).
+- **Responses:** `201 Created` / `200 OK`, `400 Bad Request`, `404 Not Found`, `409 Conflict`.
+
+### `PUT /api/hrms/payroll/{id}/lock`, `approve`, & `disburse`
+- **Access:** `[Authorize(Roles = "Admin")]`
+- **Behavior:** Enforces strictly forward atomic workflow transitions (`Draft -> Locked -> Approved -> Disbursed`).
+- **Responses:** `200 OK` (`PayrollRunDto`), `404 Not Found`, `409 Conflict`.
+
+### `GET /api/hrms/payroll/{id}/payslips`, `GET /api/hrms/payslips`, `GET /api/hrms/payslips/{id}`, & `GET /api/hrms/payslips/{id}/download`
+- **Access:** `[Authorize(Roles = "Admin")]`
+- **Behavior:** Lists/searches historical payslips (`year`, `month`, `departmentId`, `search`), returns full payslip breakdown, or streams generated `%PDF-1.4` binary (`application/pdf`).
+- **Responses:** `200 OK`, `400 Bad Request`, `404 Not Found`.
