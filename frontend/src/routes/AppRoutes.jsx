@@ -21,6 +21,7 @@ import SalarySetup from '../pages/hrms/SalarySetup';
 import Payroll from '../pages/hrms/Payroll';
 import PayrollDetails from '../pages/hrms/PayrollDetails';
 import PayslipDetails from '../pages/hrms/PayslipDetails';
+import HRMSDashboard from '../pages/hrms/HRMSDashboard';
 
 function ProtectedFrontDeskRoute() {
   const { user, loading, isAuthenticated } = useAuth();
@@ -62,7 +63,7 @@ function RoleHomeRedirect() {
   }
 
   if (user?.role === 'Admin') {
-    return <Navigate to="/hrms/employees" replace />;
+    return <Navigate to="/hrms/dashboard" replace />;
   }
 
   return <Navigate to="/frontdesk/dashboard" replace />;
@@ -88,7 +89,8 @@ export default function AppRoutes() {
 
       <Route element={<ProtectedHrmsRoute />}>
         <Route path="/hrms" element={<HRMSLayout />}>
-          <Route index element={<Navigate to="/hrms/employees" replace />} />
+          <Route index element={<Navigate to="/hrms/dashboard" replace />} />
+          <Route path="dashboard" element={<HRMSDashboard />} />
           <Route path="employees" element={<EmployeeList />} />
           <Route path="employees/new" element={<AddEmployee />} />
           <Route path="employees/:id" element={<EmployeeDetails />} />

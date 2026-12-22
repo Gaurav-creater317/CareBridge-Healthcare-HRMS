@@ -1,6 +1,10 @@
 import { NavLink, useNavigate } from 'react-router-dom';
-import { Users, UserPlus, CalendarCheck, CalendarOff, SlidersHorizontal, Wallet, LogOut, HeartPulse, X } from 'lucide-react';
+import { LayoutDashboard, Users, UserPlus, CalendarCheck, CalendarOff, SlidersHorizontal, Wallet, LogOut, HeartPulse, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+
+const overviewItems = [
+  { label: 'Dashboard', to: '/hrms/dashboard', icon: LayoutDashboard, end: true },
+];
 
 const workforceItems = [
   { label: 'Attendance', to: '/hrms/attendance', icon: CalendarCheck, end: true },
@@ -84,6 +88,11 @@ export default function HRMSSidebar({ isOpen, onClose }) {
 
         <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
           <p className="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            Overview
+          </p>
+          {renderLinks(overviewItems)}
+
+          <p className="px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             Workforce
           </p>
           {renderLinks(workforceItems)}

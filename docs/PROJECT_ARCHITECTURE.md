@@ -147,3 +147,15 @@ The backend follows a clean, four-project layered architecture designed to be st
 4. **How .NET communicates with SQL Server**: `PayrollRepository` persists `PayrollRuns` and `Payslips` atomically inside `BeginTransactionAsync()`, enforces duplicate period protection via the unique index on `PayrollMonth`, and guards workflow transitions via atomic `ExecuteUpdateAsync`.
 5. **How business logic works**: `PayrollCalculator` uses `decimal` financial math to compute LOP (`Absent + 0.5 * HalfDay`), pro-rated earnings, OT, Night Shift allowance, active custom components, and configured statutory deductions (`PF`, `ESI`, `PT`, `TDS`), saving immutable snapshot columns in `dbo.Payslips`.
 6. **How to test it**: Generate payroll for `December 2026`, test duplicate rejection (`409`), step through `Draft -> Recalculate -> Lock -> Approve -> Disburse`, update an employee's gross salary to confirm historical payslips stay unchanged, and download/print a PDF payslip.
+
+---
+
+### Module 11: HRMS Dashboard (`Admin` Role — Phase 7)
+1. **What it does**: Serves as the Admin landing overview (`/hrms/dashboard`), combining live Employee counts, Today's Attendance & Department breakdown, Pending Leave Requests, Latest Payroll summary, dynamic Attention Alerts, and Quick Actions in one view.
+2. **Why its files exist**:
+   - Backend: `HrmsDashboardController.cs`, `HrmsDashboardService.cs`, `HrmsDashboardRepository.cs`, `IHrmsDashboardService.cs`, `IHrmsDashboardRepository.cs`, `HrmsDashboardDtos.cs`.
+   - Frontend: `HRMSDashboard.jsx`, `dashboardService.js` (`getHrmsSummary`), plus landing redirects in `Login.jsx` and `AppRoutes.jsx`.
+3. **How React communicates with .NET**: `HRMSDashboard.jsx` calls `GET /api/hrms/dashboard/summary` on mount and on manual **Refresh Data** click, displaying business date, holiday/weekly-off status, and last-updated timestamp.
+4. **How .NET communicates with SQL Server**: `HrmsDashboardRepository` executes read-only `AsNoTracking()` queries against `Employees`, `Departments`, `AttendanceRecords`, `Holidays`, `LeaveRequests`, `PayrollRuns`, and `Payslips` via `ApplicationDbContext`.
+5. **How business logic works**: `HrmsDashboardService` aggregates counts per status and department without double-counting, excludes `Pending`/`Rejected` leave requests from `OnLeave`, fetches the latest `PayrollRun` by `PayrollMonth` + `CreatedAt`, and raises Attention Alerts dynamically (suppressing missing-attendance alerts on Sundays and Holidays).
+6. **How to test it**: Sign in as `admin` (lands on `/hrms/dashboard`), verify SQL Server numbers, create a pending leave or partial check-in to observe live alerts and metrics after clicking **Refresh Data**, and verify `frontdesk` users remain restricted to `/frontdesk/dashboard`.

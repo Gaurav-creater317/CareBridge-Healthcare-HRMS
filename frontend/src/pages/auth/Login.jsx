@@ -37,7 +37,7 @@ export default function Login() {
 
       if (role === 'Admin') {
         showSuccess(`Welcome back, ${response.user.fullName}`);
-        navigate('/hrms/employees', { replace: true });
+        navigate('/hrms/dashboard', { replace: true });
         return;
       }
 

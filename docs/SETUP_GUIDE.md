@@ -68,7 +68,7 @@ npm run dev
 ## 5. Development Login Credentials
 
 - **Front Desk Role:** Username `frontdesk` (or `frontdesk@healthcare.local`) | Password `FrontDesk@123` -> `/frontdesk/dashboard`
-- **Admin Role (HRMS):** Username `admin` (or `admin@healthcare.local`) | Password `Admin@123` -> `/hrms/employees`
+- **Admin Role (HRMS):** Username `admin` (or `admin@healthcare.local`) | Password `Admin@123` -> `/hrms/dashboard`
 
 ---
 
@@ -83,10 +83,11 @@ npm run dev
 6. **Patient Demographics:** Search by Patient ID, name, or phone number on `/frontdesk/patients`; test sorting and pagination; open Patient Details and Edit Demographics.
 7. **Pre-Authorization:** Open `/frontdesk/preauthorization`, select an existing patient, fill insurance/procedure/cost details, optionally attach a document, submit (`PA-YYYY-XXXX`, status `Pending`), and inspect/download from the submitted requests table.
 
-### HRMS Module (`admin` — Phases 1 to 6)
-8. **Role Isolation:** Log in as `frontdesk` and attempt `http://localhost:5173/hrms/employees` -> blocked/redirected; API returns `403 Forbidden`.
-9. **Employee Management (`/hrms/employees`):** Create an employee (with `Day` or `Night` shift), test duplicate `EmployeeCode` rejection (`409 Conflict`), search/filter by department/status, edit details, and Activate/Deactivate.
-10. **Attendance Management (`/hrms/attendance`):** Record Check-In & Check-Out (Day `09:00 AM–06:00 PM` / Night `09:00 PM–06:00 AM`), test manual Mark/Edit (`IsManualOverride`), inspect **Monthly Attendance View**, and test **CSV Template / Import / Export**.
-11. **Leave Requests Management (`/hrms/leaves`):** Submit an Admin-assisted leave request, test overlap & Sunday-only rejection, reject a request (verify Attendance stays unchanged), and approve a request (verify unmarked working days become `PaidLeave` while existing `Present` records are preserved).
-12. **Salary Setup Management (`/hrms/salary-setup`):** Edit Salary Configuration percentages and statutory toggles, add/edit/deactivate Earning and Deduction components in Salary Components, and update an employee's Monthly Gross Salary in Employee Salary Structure.
-13. **Payroll & Payslips (`/hrms/payroll`):** Generate `December 2026` payroll (`Draft`), verify duplicate rejection (`409 Conflict`), step through `Recalculate -> Lock -> Approve -> Disbursed`, verify historical payslip immutability after changing employee gross salary, inspect `/hrms/payslips/:id`, print cleanly, and download `.pdf`.
+### HRMS Module (`admin` — Phases 1 to 7)
+8. **Role Isolation:** Log in as `frontdesk` and attempt `http://localhost:5173/hrms/dashboard` -> blocked/redirected; API returns `403 Forbidden`.
+9. **HRMS Dashboard (`/hrms/dashboard`):** Confirm `admin` login redirects to `/hrms/dashboard` with live Employee, Today's Attendance, Department breakdown, Pending Leave, Latest Payroll, Attention Alerts, and **Refresh Data** button.
+10. **Employee Management (`/hrms/employees`):** Create an employee (with `Day` or `Night` shift), test duplicate `EmployeeCode` rejection (`409 Conflict`), search/filter by department/status, edit details, and Activate/Deactivate.
+11. **Attendance Management (`/hrms/attendance`):** Record Check-In & Check-Out (Day `09:00 AM–06:00 PM` / Night `09:00 PM–06:00 AM`), test manual Mark/Edit (`IsManualOverride`), inspect **Monthly Attendance View**, and test **CSV Template / Import / Export**.
+12. **Leave Requests Management (`/hrms/leaves`):** Submit an Admin-assisted leave request, test overlap & Sunday-only rejection, reject a request (verify Attendance stays unchanged), and approve a request (verify unmarked working days become `PaidLeave` while existing `Present` records are preserved).
+13. **Salary Setup Management (`/hrms/salary-setup`):** Edit Salary Configuration percentages and statutory toggles, add/edit/deactivate Earning and Deduction components in Salary Components, and update an employee's Monthly Gross Salary in Employee Salary Structure.
+14. **Payroll & Payslips (`/hrms/payroll`):** Generate `December 2026` payroll (`Draft`), verify duplicate rejection (`409 Conflict`), step through `Recalculate -> Lock -> Approve -> Disbursed`, verify historical payslip immutability after changing employee gross salary, inspect `/hrms/payslips/:id`, print cleanly, and download `.pdf`.

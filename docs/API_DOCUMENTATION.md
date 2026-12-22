@@ -276,3 +276,13 @@ All protected endpoints require an `Authorization: Bearer <jwt_token>` header is
 - **Access:** `[Authorize(Roles = "Admin")]`
 - **Behavior:** Lists/searches historical payslips (`year`, `month`, `departmentId`, `search`), returns full payslip breakdown, or streams generated `%PDF-1.4` binary (`application/pdf`).
 - **Responses:** `200 OK`, `400 Bad Request`, `404 Not Found`.
+
+---
+
+## 11. HRMS Dashboard (`Admin` Role)
+
+### `GET /api/hrms/dashboard/summary`
+- **Access:** `[Authorize(Roles = "Admin")]`
+- **Query Parameters:** Optional `date` (`YYYY-MM-DD`, defaults to current UTC business date).
+- **Behavior:** Returns read-only live SQL Server aggregations across `employeeSummary`, `todayAttendanceSummary`, `departmentAttendanceSummary`, `pendingLeaveSummary`, `latestPayrollSummary`, `attentionAlerts`, and `isHolidayToday` / `isWeeklyOffToday` flags.
+- **Responses:** `200 OK` (`HrmsDashboardSummaryDto`), `401 Unauthorized`, `403 Forbidden`.

@@ -27,6 +27,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ILeaveRequestRepository, LeaveRequestRepository>();
         services.AddScoped<ISalarySetupRepository, SalarySetupRepository>();
         services.AddScoped<IPayrollRepository, PayrollRepository>();
+        services.AddScoped<IHrmsDashboardRepository, HrmsDashboardRepository>();
 
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IDashboardService, DashboardService>();
@@ -37,6 +38,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ILeaveRequestService, LeaveRequestService>();
         services.AddScoped<ISalarySetupService, SalarySetupService>();
         services.AddScoped<IPayrollService, PayrollService>();
+        services.AddScoped<IHrmsDashboardService, HrmsDashboardService>();
 
         services.AddScoped<IPasswordHasher, PasswordHasherService>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
