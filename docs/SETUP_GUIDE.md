@@ -37,11 +37,11 @@ dotnet build HealthcareManagement.sln
 dotnet ef database update --project HealthcareManagement.Infrastructure --startup-project HealthcareManagement.API
 ```
 
-When `HealthcareManagement.API` starts, `Program.cs` also runs `MigrateAsync()` and `DbSeeder.SeedAsync()`:
-- Seeds the 4 roles (`Doctor`, `Patient`, `Admin`, `FrontDesk`)
-- Seeds the development Front Desk user (`frontdesk` / `FrontDesk@123`) and HRMS Admin user (`admin` / `Admin@123`)
-- Seeds 7 default hospital departments (`Medical`, `Nursing`, `Pharmacy`, `Laboratory`, `Radiology`, `Admin`, `Support`)
-- Seeds 3 synthetic sample patients if the `Patients` table is empty
+When `HealthcareManagement.API` starts, `Program.cs` runs `MigrateAsync()`, **EF Core** `DbSeeder.SeedAsync()` (Healthcare/Core data), and **Dapper** `HrmsDbSeeder.SeedAsync()` (HRMS baseline data):
+- Seeds the 4 roles (`Doctor`, `Patient`, `Admin`, `FrontDesk`) via EF Core
+- Seeds the development Front Desk user (`frontdesk` / `FrontDesk@123`) and HRMS Admin user (`admin` / `Admin@123`) via EF Core
+- Seeds 3 synthetic sample patients if the `Patients` table is empty via EF Core
+- Seeds 7 default hospital departments (`Medical`, `Nursing`, `Pharmacy`, `Laboratory`, `Radiology`, `Admin`, `Support`) and a default `SalaryConfiguration` via Dapper (`HrmsDbSeeder`)
 
 ---
 

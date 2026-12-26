@@ -70,29 +70,6 @@ public static class DbSeeder
             await context.SaveChangesAsync(cancellationToken);
         }
 
-        if (!await context.Departments.AnyAsync(cancellationToken))
-        {
-            var defaultDepartments = new List<Department>
-            {
-                new() { Name = "Medical", Description = "Doctors, consultants, and clinical residents", IsActive = true },
-                new() { Name = "Nursing", Description = "Nursing supervisors and staff nurses", IsActive = true },
-                new() { Name = "Pharmacy", Description = "Hospital pharmacy and dispensing staff", IsActive = true },
-                new() { Name = "Laboratory", Description = "Pathology and diagnostic lab technicians", IsActive = true },
-                new() { Name = "Radiology", Description = "Imaging and radiography specialists", IsActive = true },
-                new() { Name = "Admin", Description = "HR, finance, and hospital administration", IsActive = true },
-                new() { Name = "Support", Description = "Ward attendants and facility support staff", IsActive = true }
-            };
-
-            context.Departments.AddRange(defaultDepartments);
-            await context.SaveChangesAsync(cancellationToken);
-        }
-
-        if (!await context.SalaryConfigurations.AnyAsync(cancellationToken))
-        {
-            context.SalaryConfigurations.Add(new SalaryConfiguration());
-            await context.SaveChangesAsync(cancellationToken);
-        }
-
         if (!await context.Patients.AnyAsync(cancellationToken))
         {
             var year = DateTime.UtcNow.Year;

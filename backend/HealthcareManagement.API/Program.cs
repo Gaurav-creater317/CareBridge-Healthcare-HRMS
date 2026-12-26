@@ -61,6 +61,9 @@ using (var scope = app.Services.CreateScope())
 
         var passwordHasher = services.GetRequiredService<IPasswordHasher>();
         await DbSeeder.SeedAsync(dbContext, passwordHasher);
+
+        var connectionFactory = services.GetRequiredService<IDbConnectionFactory>();
+        await HrmsDbSeeder.SeedAsync(connectionFactory);
     }
     catch (Exception ex)
     {

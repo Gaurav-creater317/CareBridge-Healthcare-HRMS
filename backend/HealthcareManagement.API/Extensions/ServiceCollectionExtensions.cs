@@ -19,6 +19,9 @@ public static class ServiceCollectionExtensions
         services.AddDbContext<ApplicationDbContext>(options =>
             options.UseSqlServer(connectionString));
 
+        DapperTypeHandlers.Register();
+        services.AddSingleton<IDbConnectionFactory, SqlConnectionFactory>();
+
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IPatientRepository, PatientRepository>();
         services.AddScoped<IPreAuthorizationRepository, PreAuthorizationRepository>();

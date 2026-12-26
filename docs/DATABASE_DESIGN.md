@@ -1,6 +1,6 @@
 # Database Design
 
-The database (`HealthcareManagementDb`) is created using **Entity Framework Core Code First** targeting **Microsoft SQL Server**. All entities inherit `Id`, `CreatedAt`, and `UpdatedAt` from `BaseEntity`, and timestamps are automatically maintained in `ApplicationDbContext.SaveChangesAsync`.
+The database (`HealthcareManagementDb`) schema is managed using **Entity Framework Core Code First** targeting **Microsoft SQL Server**. At runtime, **Healthcare repositories** read/write through `ApplicationDbContext` (where `SaveChangesAsync` populates `Id`, `CreatedAt`, `UpdatedAt`), while **HRMS repositories and `HrmsDbSeeder`** execute parameterized **Dapper** T-SQL queries that explicitly pass `CreatedAt`/`UpdatedAt` and use `OUTPUT INSERTED.Id` while honoring all EF-defined constraints and string-enum columns.
 
 ---
 
@@ -199,10 +199,10 @@ erDiagram
 | `Holidays` | Public holiday calendar dates excluded from working leave days | PK `Id`, Unique index on `Date` |
 | `AttendanceRecords` | Daily staff attendance punches, overrides, and leave sync rows | PK `Id`, Unique composite index on `(EmployeeId, Date)`, `WorkedHours` as `decimal(5,2)`, FK `EmployeeId` (`Cascade`) |
 | `LeaveRequests` | Employee leave requests and Admin approval/rejection audit | PK `Id`, FK `EmployeeId` (`Cascade`), FK `ReviewedByUserId -> Users.Id` (`SetNull`), Index `(Status, FromDate)` |
-| `SalaryConfigurations` | Payroll rule templates (Phase 1 foundation, upcoming UI) | PK `Id`, percentage & deduction threshold decimals |
+| `SalaryConfigurations` | Configurable payroll rule templates (Basic %, HRA %, OT, Night Allowance, PF/ESI/PT/TDS) | PK `Id`, percentage & deduction threshold decimals |
 | `SalaryComponents` | Custom earnings/deductions under `SalaryConfigurations` | PK `Id`, FK `SalaryConfigurationId` (`Cascade`) |
-| `PayrollRuns` | Monthly payroll batch summary (Phase 1 foundation, upcoming UI) | PK `Id`, Unique `PayrollMonth` (`YYYY-MM`), FK `ProcessedByUserId -> Users.Id` (`SetNull`) |
-| `Payslips` | Individual employee payslip breakdown per `PayrollRun` | PK `Id`, Unique `(PayrollRunId, EmployeeId)`, FKs to `PayrollRuns` (`Cascade`) and `Employees` (`NoAction`) |
+| `PayrollRuns` | Monthly payroll batch summary (`Draft` -> `Locked` -> `Approved` -> `Disbursed`) | PK `Id`, Unique `PayrollMonth` (`YYYY-MM`), FK `ProcessedByUserId -> Users.Id` (`SetNull`) |
+| `Payslips` | Immutable historical employee payslip snapshot per `PayrollRun` | PK `Id`, Unique `(PayrollRunId, EmployeeId)`, FKs to `PayrollRuns` (`Cascade`) and `Employees` (`NoAction`) |
 
 ---
 
@@ -227,7 +227,7 @@ erDiagram
 9. **`Employees` (1) → `LeaveRequests` (Many) & `Users` (0..1) → `LeaveRequests` (Many)**
    Tracks employee leave submissions (`EmployeeId`, `Cascade`) and optional Admin reviewer (`ReviewedByUserId`, `SetNull`).
 10. **`SalaryConfigurations` (1) → `SalaryComponents` (Many)**, **`PayrollRuns` (1) → `Payslips` (Many)**, and **`Employees` (1) → `Payslips` (Many)**
-   Normalized Phase 1 foundation tables reserved for upcoming Salary Setup and Payroll phases.
+   Complete Payroll & Salary Setup schema queried and updated transactionally through `SalarySetupRepository` and `PayrollRepository` via Dapper.
 
 ---
 
