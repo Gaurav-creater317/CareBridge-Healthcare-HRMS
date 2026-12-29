@@ -47,10 +47,12 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<IFileStorageService, LocalFileStorageService>();
         services.AddScoped<IPayslipPdfGenerator, PayslipPdfGeneratorService>();
-        services.AddHttpClient<IAiDocumentExtractorService, AiDocumentExtractorService>(client =>
+        services.AddHttpClient<GroqChatClient>(client =>
         {
             client.Timeout = TimeSpan.FromSeconds(45);
         });
+        services.AddScoped<IAiDocumentExtractorService, AiDocumentExtractorService>();
+        services.AddScoped<IHrmsAiAssistantService, HrmsAiAssistantService>();
 
         return services;
     }

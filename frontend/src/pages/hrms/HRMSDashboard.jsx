@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
+  Bot,
   Building2,
   CalendarCheck,
   CalendarOff,
@@ -10,8 +11,10 @@ import {
   Clock,
   FileText,
   Info,
+  Loader2,
   RefreshCw,
   SlidersHorizontal,
+  Sparkles,
   UserCheck,
   Users,
   Wallet,
@@ -47,6 +50,31 @@ export default function HRMSDashboard() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [aiQuestion, setAiQuestion] = useState('');
+  const [aiInsights, setAiInsights] = useState(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState('');
+
+  const handleGenerateAiInsights = async (customQuestion = null) => {
+    const questionText = customQuestion !== null ? customQuestion : aiQuestion;
+    if (customQuestion !== null) {
+      setAiQuestion(customQuestion);
+    }
+
+    setAiLoading(true);
+    setAiError('');
+    try {
+      const data = await dashboardService.getHrmsAiInsights({
+        date: getTodayIsoDate(),
+        question: questionText.trim() || null,
+      });
+      setAiInsights(data);
+    } catch (err) {
+      setAiError(getApiErrorMessage(err, 'Failed to generate AI HR insights.'));
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   const fetchSummary = useCallback(async (isManualRefresh = false) => {
     if (isManualRefresh) {
@@ -227,6 +255,153 @@ export default function HRMSDashboard() {
           icon={Wallet}
           accent="sky"
         />
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 border border-teal-200 flex items-center justify-center shrink-0">
+              <Bot className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm font-bold text-slate-900">AI HR Insights Assistant</h3>
+                {aiInsights && (
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                      aiInsights.isFallbackMode
+                        ? 'bg-amber-50 text-amber-800 border-amber-200'
+                        : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    }`}
+                  >
+                    {aiInsights.providerModel}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Analyzes live SQL Server attendance, leaves, departments, and payroll snapshots queried via Dapper ORM using Groq AI.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={aiLoading}
+            onClick={() => handleGenerateAiInsights(null)}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-teal-600 text-white text-sm font-semibold hover:bg-teal-700 disabled:opacity-60 cursor-pointer self-start lg:self-auto shrink-0"
+          >
+            {aiLoading ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Sparkles className="w-4 h-4" />
+            )}
+            {aiLoading ? 'Analyzing HRMS Data...' : 'Generate AI Insights'}
+          </button>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleGenerateAiInsights(null);
+          }}
+          className="flex flex-col sm:flex-row gap-2.5"
+        >
+          <input
+            type="text"
+            maxLength={300}
+            value={aiQuestion}
+            onChange={(e) => setAiQuestion(e.target.value)}
+            placeholder="Ask AI anything about today's attendance, pending leaves, departments, or payroll..."
+            className="flex-1 px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500"
+          />
+          <button
+            type="submit"
+            disabled={aiLoading}
+            className="px-4 py-2 rounded-lg border border-teal-200 bg-teal-50 text-teal-800 text-sm font-semibold hover:bg-teal-100 disabled:opacity-60 cursor-pointer shrink-0"
+          >
+            Ask AI
+          </button>
+        </form>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-slate-500">Quick prompts:</span>
+          {[
+            'Give an executive daily HR summary',
+            'Which departments need attendance attention today?',
+            'Summarize pending leaves and latest payroll status',
+          ].map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              disabled={aiLoading}
+              onClick={() => handleGenerateAiInsights(prompt)}
+              className="text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 hover:bg-teal-50 hover:text-teal-800 border border-slate-200 cursor-pointer disabled:opacity-60"
+            >
+              {prompt}
+            </button>
+          ))}
+        </div>
+
+        {aiError && (
+          <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800">
+            {aiError}
+          </div>
+        )}
+
+        {aiInsights && (
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                    aiInsights.overallStatus === 'Healthy'
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : aiInsights.overallStatus === 'ActionRequired'
+                        ? 'bg-red-100 text-red-800'
+                        : 'bg-amber-100 text-amber-800'
+                  }`}
+                >
+                  Status: {aiInsights.overallStatus}
+                </span>
+                {aiInsights.questionAsked && (
+                  <span className="text-xs text-slate-500">
+                    Query: &ldquo;{aiInsights.questionAsked}&rdquo;
+                  </span>
+                )}
+              </div>
+              {aiInsights.generatedAtUtc && (
+                <span className="text-xs text-slate-400">
+                  Generated {formatDateTime(aiInsights.generatedAtUtc)}
+                </span>
+              )}
+            </div>
+
+            <p className="text-sm text-slate-800 leading-relaxed">{aiInsights.summary}</p>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+              <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Key Highlights
+                </p>
+                <ul className="space-y-1.5 text-xs text-slate-700 list-disc pl-4">
+                  {(aiInsights.highlights || []).map((item, idx) => (
+                    <li key={idx}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+              <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-teal-700">
+                  Recommended Actions
+                </p>
+                <ul className="space-y-1.5 text-xs text-slate-700 list-disc pl-4">
+                  {(aiInsights.recommendations || []).map((item, idx) => (
+                    <li key={idx}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

@@ -286,3 +286,9 @@ All protected endpoints require an `Authorization: Bearer <jwt_token>` header is
 - **Query Parameters:** Optional `date` (`YYYY-MM-DD`, defaults to current UTC business date).
 - **Behavior:** Returns read-only live SQL Server aggregations across `employeeSummary`, `todayAttendanceSummary`, `departmentAttendanceSummary`, `pendingLeaveSummary`, `latestPayrollSummary`, `attentionAlerts`, and `isHolidayToday` / `isWeeklyOffToday` flags.
 - **Responses:** `200 OK` (`HrmsDashboardSummaryDto`), `401 Unauthorized`, `403 Forbidden`.
+
+### `POST /api/hrms/dashboard/ai-insights`
+- **Access:** `[Authorize(Roles = "Admin")]`
+- **Request Body (`HrmsAiInsightsRequestDto`, optional):** `{ "date": "2026-12-29", "question": "Which departments need attendance attention today?" }` (`question` max 300 chars).
+- **Behavior:** Reads live SQL Server HRMS summary via Dapper (`IHrmsDashboardService`), constructs a non-PII metric snapshot, queries Groq LLM via `GroqChatClient` (or returns deterministic local rule fallback when no Groq key is configured), and returns executive summary, highlights, recommendations, overall status, and model badge.
+- **Responses:** `200 OK` (`HrmsAiInsightsResponseDto`), `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`.

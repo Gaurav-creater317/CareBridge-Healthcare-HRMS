@@ -1,5 +1,3 @@
-using System.Net;
-using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -7,8 +5,6 @@ using HealthcareManagement.Application.DTOs.Patient;
 using HealthcareManagement.Application.DTOs.PreAuthorization;
 using HealthcareManagement.Application.Exceptions;
 using HealthcareManagement.Application.Interfaces;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Logging;
 
 namespace HealthcareManagement.Infrastructure.Services;
 
@@ -19,39 +15,17 @@ public partial class AiDocumentExtractorService : IAiDocumentExtractorService
         ".txt", ".json", ".csv", ".pdf", ".png", ".jpg", ".jpeg"
     };
 
-    private static readonly string[] PreferredVisionModels =
-    [
-        "qwen/qwen3.8-27b",
-        "meta-llama/llama-4-scout-17b-16e-instruct",
-        "meta-llama/llama-4-maverick-17b-128e-instruct"
-    ];
-
-    private static readonly string[] PreferredTextModels =
-    [
-        "qwen/qwen3.8-27b",
-        "openai/gpt-oss-120b",
-        "llama-3.3-70b-versatile",
-        "llama-3.1-8b-instant",
-        "openai/gpt-oss-20b"
-    ];
-
     private const long MaxFileSizeBytes = 5 * 1024 * 1024;
 
-    private readonly HttpClient _httpClient;
-    private readonly IConfiguration _configuration;
+    private readonly GroqChatClient _groqClient;
     private readonly IPatientRepository _patientRepository;
-    private readonly ILogger<AiDocumentExtractorService> _logger;
 
     public AiDocumentExtractorService(
-        HttpClient httpClient,
-        IConfiguration configuration,
-        IPatientRepository patientRepository,
-        ILogger<AiDocumentExtractorService> logger)
+        GroqChatClient groqClient,
+        IPatientRepository patientRepository)
     {
-        _httpClient = httpClient;
-        _configuration = configuration;
+        _groqClient = groqClient;
         _patientRepository = patientRepository;
-        _logger = logger;
     }
 
     public async Task<AiExtractResponseDto> ExtractPatientInfoAsync(
@@ -81,7 +55,7 @@ public partial class AiDocumentExtractorService : IAiDocumentExtractorService
             $"1. Document Inspection: Accepted '{safeFileName}' ({Math.Max(1, document.Length / 1024)} KB)."
         };
 
-        var apiKey = ResolveGroqApiKey();
+        var apiKey = _groqClient.ResolveApiKey();
         AiExtractResponseDto result;
 
         if (!string.IsNullOrWhiteSpace(apiKey))
@@ -106,18 +80,6 @@ public partial class AiDocumentExtractorService : IAiDocumentExtractorService
         return result;
     }
 
-    private string? ResolveGroqApiKey()
-    {
-        var configuredKey = _configuration["AiServiceSettings:ApiKey"];
-        if (!string.IsNullOrWhiteSpace(configuredKey))
-        {
-            return configuredKey.Trim();
-        }
-
-        var envKey = Environment.GetEnvironmentVariable("GROQ_API_KEY");
-        return string.IsNullOrWhiteSpace(envKey) ? null : envKey.Trim();
-    }
-
     private async Task<AiExtractResponseDto> ExtractWithGroqAgentAsync(
         UploadedFileDto document,
         string safeFileName,
@@ -126,11 +88,10 @@ public partial class AiDocumentExtractorService : IAiDocumentExtractorService
         List<string> steps,
         CancellationToken cancellationToken)
     {
-        var baseUrl = (_configuration["AiServiceSettings:BaseUrl"] ?? "https://api.groq.com/openai/v1").TrimEnd('/');
         var isImage = extension is ".png" or ".jpg" or ".jpeg";
         var configuredModel = isImage
-            ? (_configuration["AiServiceSettings:VisionModel"] ?? "qwen/qwen3.8-27b")
-            : (_configuration["AiServiceSettings:TextModel"] ?? "qwen/qwen3.8-27b");
+            ? _groqClient.GetConfiguredVisionModel()
+            : _groqClient.GetConfiguredTextModel();
 
         var systemPrompt = """
             You are a Healthcare Front Desk Patient Intake AI Agent.
@@ -182,36 +143,55 @@ public partial class AiDocumentExtractorService : IAiDocumentExtractorService
             }
         }
 
-        var modelUsed = configuredModel;
-        var (response, responseJson) = await SendGroqChatRequestAsync(
-            baseUrl, apiKey, modelUsed, systemPrompt, safeFileName, isImage, base64Image, mimeType, extractedText, cancellationToken);
+        var (contentText, modelUsed) = await _groqClient.SendJsonChatAsync(
+            model => isImage
+                ? new
+                {
+                    model,
+                    temperature = 0.1,
+                    response_format = new { type = "json_object" },
+                    messages = new object[]
+                    {
+                        new { role = "system", content = systemPrompt },
+                        new
+                        {
+                            role = "user",
+                            content = new object[]
+                            {
+                                new
+                                {
+                                    type = "text",
+                                    text = $"Extract all available patient demographic details from this uploaded intake image ({safeFileName})."
+                                },
+                                new
+                                {
+                                    type = "image_url",
+                                    image_url = new { url = $"data:{mimeType};base64,{base64Image}" }
+                                }
+                            }
+                        }
+                    }
+                }
+                : new
+                {
+                    model,
+                    temperature = 0.1,
+                    response_format = new { type = "json_object" },
+                    messages = new object[]
+                    {
+                        new { role = "system", content = systemPrompt },
+                        new
+                        {
+                            role = "user",
+                            content = $"Extract patient demographics from the following document ({safeFileName}):\n\n{extractedText}"
+                        }
+                    }
+                },
+            isVision: isImage,
+            initialModel: configuredModel,
+            apiKey: apiKey,
+            cancellationToken: cancellationToken);
 
-        if (response.StatusCode == HttpStatusCode.NotFound)
-        {
-            response.Dispose();
-            var discoveredModel = await DiscoverActiveGroqModelAsync(baseUrl, apiKey, isImage, modelUsed, cancellationToken);
-            if (!string.IsNullOrWhiteSpace(discoveredModel))
-            {
-                modelUsed = discoveredModel;
-                (response, responseJson) = await SendGroqChatRequestAsync(
-                    baseUrl, apiKey, modelUsed, systemPrompt, safeFileName, isImage, base64Image, mimeType, extractedText, cancellationToken);
-            }
-        }
-
-        using (response)
-        {
-            if (!response.IsSuccessStatusCode)
-            {
-                var groqErrorDetail = TryExtractGroqErrorMessage(responseJson);
-                _logger.LogWarning("Groq AI API call failed with status code {StatusCode}", (int)response.StatusCode);
-                throw new ValidationException(
-                    string.IsNullOrWhiteSpace(groqErrorDetail)
-                        ? $"Groq AI extraction failed (HTTP {(int)response.StatusCode}). Please verify your Groq API key and model configuration."
-                        : $"Groq AI extraction failed (HTTP {(int)response.StatusCode}): {groqErrorDetail}");
-            }
-        }
-
-        var contentText = ExtractGroqAssistantContent(responseJson);
         var parsed = ParseJsonIntoDto(contentText);
 
         parsed.IsFallbackMode = false;
@@ -220,157 +200,6 @@ public partial class AiDocumentExtractorService : IAiDocumentExtractorService
 
         steps.Add($"2. Groq AI Extraction: Analyzed document using Groq model '{modelUsed}'.");
         return parsed;
-    }
-
-    private async Task<(HttpResponseMessage Response, string Body)> SendGroqChatRequestAsync(
-        string baseUrl,
-        string apiKey,
-        string model,
-        string systemPrompt,
-        string safeFileName,
-        bool isImage,
-        string? base64Image,
-        string? mimeType,
-        string? extractedText,
-        CancellationToken cancellationToken)
-    {
-        object requestPayload = isImage
-            ? new
-            {
-                model,
-                temperature = 0.1,
-                response_format = new { type = "json_object" },
-                messages = new object[]
-                {
-                    new { role = "system", content = systemPrompt },
-                    new
-                    {
-                        role = "user",
-                        content = new object[]
-                        {
-                            new
-                            {
-                                type = "text",
-                                text = $"Extract all available patient demographic details from this uploaded intake image ({safeFileName})."
-                            },
-                            new
-                            {
-                                type = "image_url",
-                                image_url = new { url = $"data:{mimeType};base64,{base64Image}" }
-                            }
-                        }
-                    }
-                }
-            }
-            : new
-            {
-                model,
-                temperature = 0.1,
-                response_format = new { type = "json_object" },
-                messages = new object[]
-                {
-                    new { role = "system", content = systemPrompt },
-                    new
-                    {
-                        role = "user",
-                        content = $"Extract patient demographics from the following document ({safeFileName}):\n\n{extractedText}"
-                    }
-                }
-            };
-
-        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/chat/completions");
-        httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
-        httpRequest.Content = new StringContent(JsonSerializer.Serialize(requestPayload), Encoding.UTF8, "application/json");
-
-        var response = await _httpClient.SendAsync(httpRequest, cancellationToken);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken);
-        return (response, body);
-    }
-
-    private async Task<string?> DiscoverActiveGroqModelAsync(
-        string baseUrl,
-        string apiKey,
-        bool isImage,
-        string failedModel,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            using var req = new HttpRequestMessage(HttpMethod.Get, $"{baseUrl}/models");
-            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
-
-            using var resp = await _httpClient.SendAsync(req, cancellationToken);
-            if (!resp.IsSuccessStatusCode)
-            {
-                return null;
-            }
-
-            var json = await resp.Content.ReadAsStringAsync(cancellationToken);
-            using var doc = JsonDocument.Parse(json);
-            if (!doc.RootElement.TryGetProperty("data", out var dataArray) || dataArray.ValueKind != JsonValueKind.Array)
-            {
-                return null;
-            }
-
-            var availableIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var item in dataArray.EnumerateArray())
-            {
-                if (item.TryGetProperty("id", out var idProp) && idProp.ValueKind == JsonValueKind.String)
-                {
-                    var id = idProp.GetString();
-                    if (!string.IsNullOrWhiteSpace(id) && !id.Equals(failedModel, StringComparison.OrdinalIgnoreCase))
-                    {
-                        availableIds.Add(id);
-                    }
-                }
-            }
-
-            var candidates = isImage ? PreferredVisionModels : PreferredTextModels;
-            foreach (var preferred in candidates)
-            {
-                if (availableIds.Contains(preferred))
-                {
-                    return preferred;
-                }
-            }
-
-            if (!isImage)
-            {
-                return availableIds.FirstOrDefault(id =>
-                    !id.Contains("whisper", StringComparison.OrdinalIgnoreCase) &&
-                    !id.Contains("tts", StringComparison.OrdinalIgnoreCase) &&
-                    !id.Contains("guard", StringComparison.OrdinalIgnoreCase));
-            }
-
-            return availableIds.FirstOrDefault(id =>
-                id.Contains("vision", StringComparison.OrdinalIgnoreCase) ||
-                id.Contains("llama-4", StringComparison.OrdinalIgnoreCase) ||
-                id.Contains("qwen3", StringComparison.OrdinalIgnoreCase));
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    private static string? TryExtractGroqErrorMessage(string responseJson)
-    {
-        try
-        {
-            using var doc = JsonDocument.Parse(responseJson);
-            if (doc.RootElement.TryGetProperty("error", out var errorObj) &&
-                errorObj.TryGetProperty("message", out var msgProp) &&
-                msgProp.ValueKind == JsonValueKind.String)
-            {
-                return msgProp.GetString();
-            }
-        }
-        catch
-        {
-            return null;
-        }
-
-        return null;
     }
 
     private static async Task<string> ReadDocumentTextAsync(Stream stream, string extension, CancellationToken cancellationToken)
@@ -395,38 +224,6 @@ public partial class AiDocumentExtractorService : IAiDocumentExtractorService
 
         var joined = string.Join(" ", textMatches);
         return joined.Length >= 30 ? joined : string.Empty;
-    }
-
-    private static string ExtractGroqAssistantContent(string apiResponseJson)
-    {
-        using var doc = JsonDocument.Parse(apiResponseJson);
-        var choices = doc.RootElement.GetProperty("choices");
-        if (choices.GetArrayLength() == 0)
-        {
-            throw new ValidationException("Groq AI returned an empty response.");
-        }
-
-        var rawContent = choices[0].GetProperty("message").GetProperty("content").GetString() ?? "{}";
-        rawContent = ThinkTagRegex().Replace(rawContent, string.Empty).Trim();
-
-        if (rawContent.StartsWith("```", StringComparison.Ordinal))
-        {
-            var firstNewline = rawContent.IndexOf('\n');
-            var lastFence = rawContent.LastIndexOf("```", StringComparison.Ordinal);
-            if (firstNewline > 0 && lastFence > firstNewline)
-            {
-                rawContent = rawContent[(firstNewline + 1)..lastFence].Trim();
-            }
-        }
-
-        var startBrace = rawContent.IndexOf('{');
-        var endBrace = rawContent.LastIndexOf('}');
-        if (startBrace >= 0 && endBrace > startBrace)
-        {
-            rawContent = rawContent[startBrace..(endBrace + 1)];
-        }
-
-        return rawContent;
     }
 
     private async Task<AiExtractResponseDto> ExtractWithLocalFallbackAsync(
@@ -695,7 +492,4 @@ public partial class AiDocumentExtractorService : IAiDocumentExtractorService
 
     [GeneratedRegex(@"[A-Za-z0-9@._:,/+\-\s]{4,}")]
     private static partial Regex PdfTextRunRegex();
-
-    [GeneratedRegex(@"<think>[\s\S]*?</think>", RegexOptions.IgnoreCase)]
-    private static partial Regex ThinkTagRegex();
 }

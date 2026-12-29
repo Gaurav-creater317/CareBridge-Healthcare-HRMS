@@ -153,13 +153,15 @@ The backend follows a clean, four-project layered architecture designed to be st
 
 ---
 
-### Module 11: HRMS Dashboard (`Admin` Role — Phase 7)
-1. **What it does**: Serves as the Admin landing overview (`/hrms/dashboard`), combining live Employee counts, Today's Attendance & Department breakdown, Pending Leave Requests, Latest Payroll summary, dynamic Attention Alerts, and Quick Actions in one view.
+### Module 11: HRMS Dashboard & AI HR Insights Assistant (`Admin` Role — Phase 7)
+1. **What it does**: Serves as the Admin landing overview (`/hrms/dashboard`), combining live Employee counts, Today's Attendance & Department breakdown, Pending Leave Requests, Latest Payroll summary, dynamic Attention Alerts, Quick Actions, and an interactive **AI HR Insights Assistant** powered by **Groq LLM + Dapper SQL Server data**.
 2. **Why its files exist**:
-   - Backend: `HrmsDashboardController.cs`, `HrmsDashboardService.cs`, `HrmsDashboardRepository.cs`, `IHrmsDashboardService.cs`, `IHrmsDashboardRepository.cs`, `HrmsDashboardDtos.cs`.
-   - Frontend: `HRMSDashboard.jsx`, `dashboardService.js` (`getHrmsSummary`), plus landing redirects in `Login.jsx` and `AppRoutes.jsx`.
-3. **How React communicates with .NET**: `HRMSDashboard.jsx` calls `GET /api/hrms/dashboard/summary` on mount and on manual **Refresh Data** click, displaying business date, holiday/weekly-off status, and last-updated timestamp.
-4. **How .NET communicates with SQL Server**: `HrmsDashboardRepository` executes 7 fast, read-only **Dapper** queries against `Employees`, `Departments`, `AttendanceRecords`, `Holidays`, `LeaveRequests`, `PayrollRuns`, and `Payslips` via `IDbConnectionFactory`.
+   - Backend: `HrmsDashboardController.cs`, `HrmsDashboardService.cs`, `HrmsAiAssistantService.cs`, `GroqChatClient.cs`, `HrmsDashboardRepository.cs`, `IHrmsDashboardService.cs`, `IHrmsAiAssistantService.cs`, `IHrmsDashboardRepository.cs`, `HrmsDashboardDtos.cs`.
+   - Frontend: `HRMSDashboard.jsx`, `dashboardService.js` (`getHrmsSummary`, `getHrmsAiInsights`), plus landing redirects in `Login.jsx` and `AppRoutes.jsx`.
+3. **How React communicates with .NET**: `HRMSDashboard.jsx` calls `GET /api/hrms/dashboard/summary` on mount and manual refresh, and calls `POST /api/hrms/dashboard/ai-insights` when the Admin clicks **Generate AI Insights**, quick-prompt chips, or **Ask AI**.
+4. **How .NET communicates with SQL Server & Groq AI**: `HrmsDashboardRepository` executes 7 fast, read-only **Dapper** queries via `IDbConnectionFactory`; `HrmsAiAssistantService` converts those aggregated SQL Server metrics into a non-PII JSON snapshot and invokes Groq via shared `GroqChatClient` (falling back safely to deterministic local rules if no Groq key is configured).
+5. **How business logic works**: `HrmsDashboardService` aggregates counts per status and department without double-counting, excludes `Pending`/`Rejected` leave requests from `OnLeave`, fetches the latest `PayrollRun` by `PayrollMonth` + `CreatedAt`, and raises Attention Alerts dynamically (suppressing missing-attendance alerts on Sundays and Holidays).
+6. **How to test it**: Sign in as `admin` (lands on `/hrms/dashboard`), click **Generate AI Insights** or ask `"Which departments need attendance attention today?"`, verify live `Groq AI Agent (<model>)` highlights match SQL Server numbers, and confirm `frontdesk` users remain restricted to `/frontdesk/dashboard`.
 
 ---
 
@@ -169,5 +171,3 @@ The backend follows a clean, four-project layered architecture designed to be st
 2. **Type Handlers (`DapperTypeHandlers.cs`)**: Registers `SqlMapper.TypeHandler<DateOnly>` (`DbType.Date`) and `SqlMapper.TypeHandler<TimeOnly>` (`DbType.Time`) on startup so .NET `DateOnly`/`TimeOnly` (and nullable variants) serialize cleanly with `Microsoft.Data.SqlClient`.
 3. **String Enums & Explicit Audit Fields**: Because EF Core Fluent API uses `HasConversion<string>()`, Dapper write/filter parameters pass `.ToString()` (e.g., `'Active'`, `'Present'`, `'Draft'`) so enum values stay readable strings in SQL Server, and `INSERT`/`UPDATE` SQL sets `CreatedAt`/`UpdatedAt` (`DateTime.UtcNow`) plus `OUTPUT INSERTED.Id`.
 4. **Transactions & SQL Injection Safety**: Multi-step workflows (`AddRangeAsync` CSV import, `ApproveWithAttendanceTransactionAsync`, `CreatePayrollRunWithPayslipsAsync`, `ReplaceDraftPayslipsAsync`, `HrmsDbSeeder`) wrap all commands in `SqlTransaction` with automatic rollback on exceptions or concurrent status conflicts, and every query uses `@Parameters`.
-5. **How business logic works**: `HrmsDashboardService` aggregates counts per status and department without double-counting, excludes `Pending`/`Rejected` leave requests from `OnLeave`, fetches the latest `PayrollRun` by `PayrollMonth` + `CreatedAt`, and raises Attention Alerts dynamically (suppressing missing-attendance alerts on Sundays and Holidays).
-6. **How to test it**: Sign in as `admin` (lands on `/hrms/dashboard`), verify SQL Server numbers, create a pending leave or partial check-in to observe live alerts and metrics after clicking **Refresh Data**, and verify `frontdesk` users remain restricted to `/frontdesk/dashboard`.

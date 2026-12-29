@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace HealthcareManagement.Application.DTOs.Dashboard;
 
 public class HrmsDashboardSummaryDto
@@ -84,4 +86,25 @@ public class HrmsAttentionAlertDto
     public string Description { get; set; } = string.Empty;
     public string Type { get; set; } = "Info";
     public string NavigationTarget { get; set; } = "/hrms/dashboard";
+}
+
+public class HrmsAiInsightsRequestDto
+{
+    public DateOnly? Date { get; set; }
+
+    [StringLength(300, ErrorMessage = "Question cannot exceed 300 characters.")]
+    public string? Question { get; set; }
+}
+
+public class HrmsAiInsightsResponseDto
+{
+    public DateOnly BusinessDate { get; set; }
+    public string? QuestionAsked { get; set; }
+    public string OverallStatus { get; set; } = "Healthy";
+    public string Summary { get; set; } = string.Empty;
+    public List<string> Highlights { get; set; } = new();
+    public List<string> Recommendations { get; set; } = new();
+    public string ProviderModel { get; set; } = string.Empty;
+    public bool IsFallbackMode { get; set; }
+    public DateTime GeneratedAtUtc { get; set; }
 }
