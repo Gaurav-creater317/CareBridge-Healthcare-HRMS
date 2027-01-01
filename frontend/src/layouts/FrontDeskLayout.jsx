@@ -8,6 +8,7 @@ const ROUTE_TITLES = [
   { path: '/frontdesk/register', title: 'Manual Patient Registration' },
   { path: '/frontdesk/ai-register', title: 'AI-Assisted Patient Registration' },
   { path: '/frontdesk/patients', title: 'Patient Demographics' },
+  { path: '/frontdesk/appointments', title: 'Appointments Scheduling' },
   { path: '/frontdesk/preauthorization', title: 'Patient Pre-Authorization' },
 ];
 

@@ -20,6 +20,10 @@ export default function HRMSLayout() {
     pageTitle = 'Payroll Management';
   } else if (location.pathname.startsWith('/hrms/payslips')) {
     pageTitle = 'Employee Payslip';
+  } else if (location.pathname.startsWith('/hrms/users')) {
+    pageTitle = 'User Management & Audit Logs';
+  } else if (location.pathname.startsWith('/hrms/settings')) {
+    pageTitle = 'Practice Settings';
   } else if (location.pathname === '/hrms/employees/new') {
     pageTitle = 'Add New Employee';
   } else if (location.pathname.includes('/edit')) {

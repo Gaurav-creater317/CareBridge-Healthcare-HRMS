@@ -1,5 +1,5 @@
 import { NavLink, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Users, UserPlus, CalendarCheck, CalendarOff, SlidersHorizontal, Wallet, LogOut, HeartPulse, X } from 'lucide-react';
+import { LayoutDashboard, Users, UserPlus, CalendarCheck, CalendarOff, SlidersHorizontal, Wallet, UserCog, Settings, LogOut, HeartPulse, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 const overviewItems = [
@@ -16,6 +16,12 @@ const workforceItems = [
 const directoryItems = [
   { label: 'Employees', to: '/hrms/employees', icon: Users, end: true },
   { label: 'Add Employee', to: '/hrms/employees/new', icon: UserPlus, end: true },
+];
+
+const adminItems = [
+  { label: 'User Management', to: '/hrms/users', icon: UserCog, end: true },
+  { label: 'Practice Settings', to: '/hrms/settings', icon: Settings, end: true },
+  { label: 'Healthcare Operations', to: '/care/dashboard', icon: HeartPulse, end: true },
 ];
 
 export default function HRMSSidebar({ isOpen, onClose }) {
@@ -101,6 +107,11 @@ export default function HRMSSidebar({ isOpen, onClose }) {
             Directory
           </p>
           {renderLinks(directoryItems)}
+
+          <p className="px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            Administration
+          </p>
+          {renderLinks(adminItems)}
         </nav>
 
         <div className="p-3 border-t border-slate-200">

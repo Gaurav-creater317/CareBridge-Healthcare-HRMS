@@ -5,8 +5,8 @@
 *.sln.docstates
 [Bb]in/
 [Oo]bj/
-backend/HealthcareManagement.API/App_Data/uploads/
-backend/HealthcareManagement.API/appsettings.Development.json
+backend/App_Data/uploads/
+backend/*/App_Data/uploads/
 
 node_modules/
 dist/

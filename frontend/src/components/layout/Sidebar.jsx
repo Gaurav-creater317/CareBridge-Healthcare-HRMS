@@ -4,6 +4,7 @@ import {
   UserPlus,
   Sparkles,
   Users,
+  CalendarClock,
   FileCheck2,
   LogOut,
   HeartPulse,
@@ -16,6 +17,7 @@ const navItems = [
   { label: 'Patient Registration', to: '/frontdesk/register', icon: UserPlus },
   { label: 'AI Registration', to: '/frontdesk/ai-register', icon: Sparkles },
   { label: 'Patient Demographics', to: '/frontdesk/patients', icon: Users },
+  { label: 'Appointments', to: '/frontdesk/appointments', icon: CalendarClock },
   { label: 'Pre-Authorization', to: '/frontdesk/preauthorization', icon: FileCheck2 },
 ];
 

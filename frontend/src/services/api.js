@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5122/api';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
 
 export const TOKEN_STORAGE_KEY = 'hm_auth_token';
 export const USER_STORAGE_KEY = 'hm_auth_user';
@@ -39,8 +39,18 @@ api.interceptors.response.use(
 );
 
 export function getApiErrorMessage(error, fallback = 'Something went wrong. Please try again.') {
+  const status = error?.response?.status;
   const data = error?.response?.data;
   if (!data) {
+    if (status === 403) {
+      return 'Access denied. You do not have permission to perform this action.';
+    }
+    if (status === 429) {
+      return 'Too many requests. Please wait a moment and try again.';
+    }
+    if (status === 503) {
+      return 'The requested service is temporarily unavailable.';
+    }
     return error?.message || fallback;
   }
 

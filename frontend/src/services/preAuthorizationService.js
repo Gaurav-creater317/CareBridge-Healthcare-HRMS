@@ -43,6 +43,16 @@ const preAuthorizationService = {
     return data;
   },
 
+  async approvePreAuthorization(id, notes = '') {
+    const { data } = await api.put(`/preauthorizations/${id}/approve`, { notes });
+    return data;
+  },
+
+  async denyPreAuthorization(id, notes = '') {
+    const { data } = await api.put(`/preauthorizations/${id}/deny`, { notes });
+    return data;
+  },
+
   async downloadDocument(preAuthId, docId, fileName) {
     const response = await api.get(`/preauthorizations/${preAuthId}/documents/${docId}`, {
       responseType: 'blob',

@@ -7,7 +7,7 @@ import { getApiErrorMessage } from '../../services/api';
 import useToast from '../../hooks/useToast';
 
 export default function Login() {
-  const { login, logout } = useAuth();
+  const { login } = useAuth();
   const { showSuccess } = useToast();
   const navigate = useNavigate();
   const [serverError, setServerError] = useState('');
@@ -41,10 +41,19 @@ export default function Login() {
         return;
       }
 
-      logout();
-      setServerError(
-        `Role "${role}" is recognized, but its module is not implemented in this phase.`
-      );
+      if (['Doctor', 'Nurse', 'BillingStaff'].includes(role)) {
+        showSuccess(`Welcome back, ${response.user.fullName}`);
+        navigate('/care/dashboard', { replace: true });
+        return;
+      }
+
+      if (role === 'Patient') {
+        showSuccess(`Welcome back, ${response.user.fullName}`);
+        navigate('/portal/dashboard', { replace: true });
+        return;
+      }
+
+      setServerError(`Role "${role}" is not configured for a portal route.`);
     } catch (error) {
       setServerError(getApiErrorMessage(error, 'Invalid username or password.'));
     }
@@ -137,7 +146,7 @@ export default function Login() {
 
         <div className="mt-6 pt-5 border-t border-slate-100 text-center">
           <p className="text-xs text-slate-500">
-            Authorized Front Desk and HRMS Admin personnel only. Refer to setup documentation for development account details.
+            Role-based access across Admin, Doctor, Nurse, FrontDesk, BillingStaff, and Patient accounts.
           </p>
         </div>
       </div>
