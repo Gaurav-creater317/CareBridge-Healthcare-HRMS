@@ -188,7 +188,7 @@ erDiagram
 
 | Table | Purpose | Key Constraints |
 |---|---|---|
-| `Roles` | Stores recognized roles (`Doctor`, `Patient`, `Admin`, `FrontDesk`) | PK `Id`, Unique index on `Name` |
+| `Roles` | Stores all 6 recognized roles (`Admin`, `Doctor`, `Nurse`, `FrontDesk`, `BillingStaff`, `Patient`) | PK `Id`, Unique index on `Name` |
 | `Users` | Stores staff/user accounts with BCrypt `PasswordHash` | PK `Id`, FK `RoleId -> Roles.Id` (`Restrict`), Unique indexes on `Username` and `Email` |
 | `Patients` | Stores registered patient demographics | PK `Id`, Unique index on `PatientCode` (`PAT-YYYY-XXXX`), Index on `Email` |
 | `InsuranceDetails` | Stores patient insurance policies used in pre-authorizations | PK `Id`, FK `PatientId -> Patients.Id` (`Cascade`), Unique composite index on `(PatientId, PolicyNumber)` |
@@ -231,16 +231,16 @@ erDiagram
 
 ---
 
-## 4. EF Core Migration Commands
+## 4. Microservices Logical Schemas (Stage A in `HealthcareManagementDb`)
 
-Applied migrations in `HealthcareManagement.Infrastructure/Migrations/`:
-1. `InitialCreate` — Core Auth + Front Desk tables (`Roles`, `Users`, `Patients`, `InsuranceDetails`, `PreAuthorizations`, `PreAuthorizationDocuments`)
-2. `AddHrmsFoundation` — All 9 HRMS tables & indexes (matching scripts in `Database/Scripts/`)
+Following the microservices extraction, all data remains safely inside `HealthcareManagementDb` with Stage A logical schema ownership and zero physical database split:
 
-```bash
-# Add a new migration (InitialCreate is already generated)
-dotnet ef migrations add <MigrationName> --project HealthcareManagement.Infrastructure --startup-project HealthcareManagement.API --output-dir Migrations
-
-# Apply migrations to SQL Server
-dotnet ef database update --project HealthcareManagement.Infrastructure --startup-project HealthcareManagement.API
-```
+| Microservice | Schema & Tables / Storage | ORM | Migration / Seeding Tracking |
+|---|---|---|---|
+| **CareBridge.IdentityService** | `dbo.Roles`, `dbo.Users`, `auth.AuditLogs`, `auth.PracticeSettings` | EF Core 8 | Auto schema creation + idempotent `IdentitySeeder` (6 roles, 6 dev users, Practice Settings) |
+| **CareBridge.PatientService** | `dbo.Patients` (including `Status`, `UserId`), `dbo.InsuranceDetails` | EF Core 8 | Preserved `InitialCreate` + `AddPatientPortalColumns` |
+| **CareBridge.AppointmentService** | `appt.Appointments`, `appt.DoctorSchedules` | EF Core 8 | `InitialAppointmentSchema` (`__EFMigrationsHistory_Appointment`) |
+| **CareBridge.ClinicalService** | `clinical.Encounters`, `clinical.Vitals`, `clinical.SoapNotes`, `clinical.SoapNoteAmendments`, `clinical.Prescriptions` | EF Core 8 | `InitialClinicalSchema` (`__EFMigrationsHistory_Clinical`) |
+| **CareBridge.BillingService** | `dbo.PreAuthorizations`, `dbo.PreAuthorizationDocuments`, `billing.Claims`, `billing.ClaimPayments` | EF Core 8 | `InitialBillingSchema` (`__EFMigrationsHistory_Billing`) |
+| **CareBridge.HrmsService** | `dbo.Departments`, `dbo.Employees`, `dbo.Holidays`, `dbo.AttendanceRecords`, `dbo.LeaveRequests`, `dbo.SalaryConfigurations`, `dbo.SalaryComponents`, `dbo.PayrollRuns`, `dbo.Payslips` | **Dapper 2.1.100** | `AddHrmsFoundation` / `Database/Scripts/` + Dapper `HrmsDbSeeder` |
+| **ml-service (`:5107`)** | `ml-service/data/absenteeism_dataset.csv` + `models/absenteeism_model.joblib` *(no extra SQL tables added; read-only live attendance counts come from `dbo.Employees` & `dbo.AttendanceRecords` via `HrmsService`)* | Pandas + scikit-learn (`Joblib`) | `python training/train_model.py` (`ml-service`) |

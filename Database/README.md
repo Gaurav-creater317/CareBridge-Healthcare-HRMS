@@ -13,7 +13,7 @@ This folder contains SQL Server DDL scripts for the **HRMS (Human Resource Manag
 
 ## Important Notes
 
-1. **No Duplicate Tables:** Existing Healthcare / Front Desk tables (`Roles`, `Users`, `Patients`, `InsuranceDetails`, `PreAuthorizations`, `PreAuthorizationDocuments`) are **not** recreated or modified here.
+1. **No Duplicate Tables:** Existing Healthcare tables (`Roles`, `Users`, `Patients`, `InsuranceDetails`, `PreAuthorizations`, `PreAuthorizationDocuments`) and microservice schema tables (`auth.*`, `appt.*`, `clinical.*`, `billing.*`) are managed separately by their owning services and are **not** duplicated here. Notice also that the Python ML service (`ml-service`) requires no additional database tables — it reads synthetic training data from CSV while `CareBridge.HrmsService` queries `dbo.Employees` and `dbo.AttendanceRecords` read-only via Dapper.
 2. **Prerequisites:** Run these scripts only against a database that already has the existing Healthcare tables (`Roles`, `Users`, etc.) created by `InitialCreate`.
 3. **Choose One Deployment Method (Do Not Mix Both on the Same Database Without Tracking):**
    - **Recommended (EF Core Code-First):** Run `dotnet ef database update` from `backend/` so `__EFMigrationsHistory` tracks `AddHrmsFoundation`.

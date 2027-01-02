@@ -2,20 +2,17 @@
 
 ## 1. Architectural Overview
 
-The backend follows a clean, four-project layered architecture designed to be straightforward for a trainee developer to read, maintain, and explain:
+CareBridge has been migrated from the legacy 4-project monolith (`HealthcareManagement.API/Application/Domain/Infrastructure`) to a **7-host ASP.NET Core (.NET 8) Microservices Architecture** plus a **Python FastAPI ML Service (`:5107`)**:
 
-1. **HealthcareManagement.Domain** — Contains only core C# entities (`Role`, `User`, `Patient`, `InsuranceDetail`, `PreAuthorization`, `PreAuthorizationDocument`, plus HRMS entities `Department`, `Employee`, `Holiday`, `AttendanceRecord`, `LeaveRequest`, `SalaryConfiguration`, `SalaryComponent`, `PayrollRun`, `Payslip`), enums (`UserRole`, `Gender`, `PreAuthorizationStatus`, `EmployeeShift`, `EmploymentStatus`, `AttendanceStatus`, `LeaveType`, `LeaveStatus`, `SalaryComponentType`, `SalaryCalculationMode`, `PayrollStatus`), and `BaseEntity`. It has **zero** external package dependencies.
-2. **HealthcareManagement.Application** — Contains DTOs, custom exception types (`NotFoundException`, `ConflictException`, `ValidationException`, `UnauthorizedException`), validator helpers (`PatientValidator`, `PreAuthorizationValidator`, `EmployeeValidator`, `AttendanceValidator`, `LeaveRequestValidator`), repository/service interfaces, and business service implementations (`AuthService`, `DashboardService`, `PatientService`, `PreAuthorizationService`, `EmployeeService`, `AttendanceService`, `LeaveRequestService`).
-3. **HealthcareManagement.Infrastructure** — Implements a **Hybrid ORM** data-access layer sharing the same SQL Server database (`HealthcareManagementDb`):
-   - **Entity Framework Core 8 (`ApplicationDbContext`, Fluent API `Configurations/`, `Migrations/`, `DbSeeder`)**: Manages database schema migrations and powers the Healthcare module (`UserRepository`, `PatientRepository`, `PreAuthorizationRepository`).
-   - **Dapper ORM 2.1 (`IDbConnectionFactory`, `SqlConnectionFactory`, `DapperTypeHandlers`, `HrmsDbSeeder`)**: Powers all 6 HRMS repositories (`EmployeeRepository`, `AttendanceRepository`, `LeaveRequestRepository`, `SalarySetupRepository`, `PayrollRepository`, `HrmsDashboardRepository`) using parameterized T-SQL, `QueryMultipleAsync`, explicit `SqlTransaction` blocks, and custom `DateOnly`/`TimeOnly` handlers, alongside external services (`JwtTokenGenerator`, `PasswordHasherService`, `LocalFileStorageService`, `AiDocumentExtractorService`, `PayslipPdfGeneratorService`).
-4. **HealthcareManagement.API** — Thin ASP.NET Core controllers, centralized `ExceptionHandlingMiddleware`, dependency injection & JWT setup in `Extensions/`, `Program.cs`, and `appsettings.json`.
+1. **CareBridge.ApiGateway (`:5000`)** — YARP reverse proxy handling single-origin CORS, JWT validation, boundary authorization (`AuthenticatedUser`, `AdminOnly`, `AdminOrDoctor`), per-IP rate limiting, header sanitization, correlation IDs, and centralized Swagger aggregation.
+2. **Six Domain Microservices (`:5101`–`:5106`)** — `IdentityService` (`:5101`), `PatientService` (`:5102`), `AppointmentService` (`:5103`), `ClinicalService` (`:5104`), `BillingService` (`:5105`), and `HrmsService` (`:5106`), each with isolated controllers, Application services/DTOs, and EF Core 8 (`:5101–:5105`) or **Dapper 2.1.100** (`:5106`) repositories.
+3. **CareBridge.Shared** — Shared class library providing JWT auth setup, Swagger security config, `CorrelationIdMiddleware`, `ExceptionHandlingMiddleware`, `InternalServiceAuthFilter`, `InternalServiceHeaderHandler`, `AppException` hierarchy, and `GroqChatClient`.
+4. **Python ML Service (`ml-service :5107`)** — FastAPI + `scikit-learn` `RandomForestClassifier` service for Employee Absenteeism Prediction, called internally only by `CareBridge.HrmsService` via typed `HttpClient` (`MlPredictionClient`).
 
 ### Key Design Decisions
-- **No unnecessary abstractions**: Instead of MediatR, CQRS, AutoMapper, or generic repositories, each domain area has explicit, readable services and repositories.
-- **Role Extensibility**: `UserRole` enum and the `Roles` table define `Doctor`, `Patient`, `Admin`, and `FrontDesk`. Front Desk controllers enforce `[Authorize(Roles = "FrontDesk")]`, and HRMS controllers enforce `[Authorize(Roles = "Admin")]`. Future `Doctor` and `Patient` modules can add their own controllers and `[Authorize(Roles = "...")]` attributes without altering existing code.
-- **Hybrid ORM via Clean Architecture**: Because `HealthcareManagement.Application` depends strictly on repository interfaces (`IEmployeeRepository`, `IPayrollRepository`, etc.) rather than a specific ORM, migrating HRMS runtime queries and seeding from EF Core to Dapper required changes **only inside `Infrastructure` and DI setup**, leaving all API controllers, Application validators/calculators/services, and React pages untouched.
-- **Centralized Error Handling**: `ExceptionHandlingMiddleware` catches `AppException` subclasses and unhandled errors, returning consistent `{ statusCode, message, errors }` JSON responses without logging sensitive patient payloads.
+- **Six-Role Backend RBAC:** `Admin`, `Doctor`, `Nurse`, `FrontDesk`, `BillingStaff`, and `Patient` enforced on Gateway policies and downstream controllers using server-validated JWT claims (`Patient.UserId` ownership enforced for Patient Portal).
+- **Hybrid ORM Across Services:** `Identity`, `Patient`, `Appointment`, `Clinical`, and `Billing` use **EF Core 8** with Stage A logical schemas (`auth`, `appt`, `clinical`, `billing`, `dbo`); `HrmsService` uses **Dapper `2.1.100`** (`SqlConnectionFactory`, `DapperTypeHandlers`, `SqlTransaction`) against `dbo.*` HRMS tables.
+- **Privacy Boundary for Healthcare ML Insights:** React never calls `:5107`. Admins view full synthetic model analytics at `/hrms/ml-predictions`; clinical roles (`Doctor`, `Nurse`, `FrontDesk`) receive aggregated department staffing risk summaries via `/api/staffing-insights` with zero employee PII.
 
 ---
 
@@ -171,3 +168,13 @@ The backend follows a clean, four-project layered architecture designed to be st
 2. **Type Handlers (`DapperTypeHandlers.cs`)**: Registers `SqlMapper.TypeHandler<DateOnly>` (`DbType.Date`) and `SqlMapper.TypeHandler<TimeOnly>` (`DbType.Time`) on startup so .NET `DateOnly`/`TimeOnly` (and nullable variants) serialize cleanly with `Microsoft.Data.SqlClient`.
 3. **String Enums & Explicit Audit Fields**: Because EF Core Fluent API uses `HasConversion<string>()`, Dapper write/filter parameters pass `.ToString()` (e.g., `'Active'`, `'Present'`, `'Draft'`) so enum values stay readable strings in SQL Server, and `INSERT`/`UPDATE` SQL sets `CreatedAt`/`UpdatedAt` (`DateTime.UtcNow`) plus `OUTPUT INSERTED.Id`.
 4. **Transactions & SQL Injection Safety**: Multi-step workflows (`AddRangeAsync` CSV import, `ApproveWithAttendanceTransactionAsync`, `CreatePayrollRunWithPayslipsAsync`, `ReplaceDraftPayslipsAsync`, `HrmsDbSeeder`) wrap all commands in `SqlTransaction` with automatic rollback on exceptions or concurrent status conflicts, and every query uses `@Parameters`.
+
+---
+
+## 4. Microservices Clinical, Portal & ML Prediction Extensions
+
+1. **Clinical Workflow (`AppointmentService :5103`, `ClinicalService :5104`, `BillingService :5105`):** Scheduled appointments link into Encounters & Vitals, SOAP Notes (`Draft` editable by Doctor/Nurse, `Sign & Lock` and `Amendments` restricted to `Doctor`), Doctor-only Prescriptions (`RX-YYYY-XXXX`), Pre-Authorization Approval/Denial, Claims (`CLM-YYYY-XXXX`), and Payments.
+2. **Patient Portal (`/portal/*`):** Enforces JWT `NameIdentifier -> Patient.UserId` ownership in `PatientService`, `AppointmentService`, `ClinicalService`, and `BillingService`, showing only finalized/signed SOAP summaries (`IsSigned` / locked) and never exposing draft notes.
+3. **Employee Absenteeism ML Prediction (`ml-service :5107` -> `HrmsService :5106`):**
+   - `ml-service/training/train_model.py` generates `420` synthetic CSV rows, excludes `employee_id`, applies `SimpleImputer` + `OneHotEncoder`, and trains a `RandomForestClassifier` (`80/20` stratified split, `88.1%` accuracy, `90.91%` precision, `81.08%` recall, `85.71%` F1-score).
+   - `CareBridge.HrmsService` fetches predictions via typed `MlPredictionClient`, pairs them with live SQL Server Dapper counts for `/hrms/ml-predictions`, and publishes non-PII aggregated department staffing risk to `/care/dashboard` (`/api/staffing-insights`).

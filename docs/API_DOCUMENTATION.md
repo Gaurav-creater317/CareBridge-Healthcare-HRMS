@@ -1,9 +1,9 @@
 # API Documentation
 
-**Base URL (Development):** `http://localhost:5122/api`  
-**Swagger UI:** `http://localhost:5122/swagger`
+**Base URL (YARP API Gateway):** `http://localhost:5000/api`  
+**Centralized Swagger UI:** `http://localhost:5000/swagger` (individual `.NET` microservices `:5101`–`:5106/swagger`; Python ML internal Swagger `http://127.0.0.1:5107/docs`)
 
-All protected endpoints require an `Authorization: Bearer <jwt_token>` header issued by `POST /api/auth/login` (`FrontDesk` role for Front Desk APIs, `Admin` role for HRMS APIs).
+All protected endpoints require an `Authorization: Bearer <jwt_token>` header issued by `POST /api/auth/login` with server-enforced RBAC across the 6 roles (`Admin`, `Doctor`, `Nurse`, `FrontDesk`, `BillingStaff`, `Patient`).
 
 ---
 
@@ -292,3 +292,39 @@ All protected endpoints require an `Authorization: Bearer <jwt_token>` header is
 - **Request Body (`HrmsAiInsightsRequestDto`, optional):** `{ "date": "2026-12-29", "question": "Which departments need attendance attention today?" }` (`question` max 300 chars).
 - **Behavior:** Reads live SQL Server HRMS summary via Dapper (`IHrmsDashboardService`), constructs a non-PII metric snapshot, queries Groq LLM via `GroqChatClient` (or returns deterministic local rule fallback when no Groq key is configured), and returns executive summary, highlights, recommendations, overall status, and model badge.
 - **Responses:** `200 OK` (`HrmsAiInsightsResponseDto`), `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`.
+
+---
+
+## 12. Care Clinical, Portal & Administration Modules (Gateway `:5000`)
+
+All interactive Swagger/OpenAPI schemas for microservices are served centrally at `http://localhost:5000/swagger` and individually per host (`:5101–:5106/swagger`):
+
+- **IdentityService (`:5101`):** `/api/users/**` (`AdminOnly`), `/api/users/audit-logs` (`AdminOnly`), `/api/settings/practice` (`AdminOrDoctor` read, `AdminOnly` update), `/api/providers` (`AuthenticatedUser`).
+- **AppointmentService (`:5103`):** `/api/appointments/**`, `/api/appointments/slots`, `/api/appointments/schedules`, doctor-scoped `/my-schedule`.
+- **ClinicalService (`:5104`):** `/api/encounters/**`, `/api/vitals/**`, `/api/soap-notes/**` (Draft/Update for Doctor/Nurse; Sign & Lock + Amend strictly `Doctor` or `Admin`), `/api/soap-notes/my-summaries` (signed-only `Patient` endpoint), `/api/prescriptions/**` (Doctor-only write, Patient own read).
+- **BillingService (`:5105`):** `/api/preauthorizations/{id}/approve`, `/deny`, `/api/claims/**`, `/api/claims/{id}/payments`, `/api/billing/my-statements` (`Patient`).
+
+---
+
+## 13. Employee Absenteeism ML & Staffing Insights (`HrmsService :5106` -> `ml-service :5107`)
+
+### `GET /api/hrms/ml/overview`
+- **Access:** `[Authorize(Roles = "Admin")]` (Gateway `AdminOnly`)
+- **Query Parameters:** Optional `department`, `limit` (`1..500`).
+- **Behavior:** Calls internal Python FastAPI `ml-service (:5107)` (`/model/metrics`, `/predictions/summary`, `/predictions`) and combines them with live SQL Server attendance context via Dapper (`ActualAttendanceContextDto`). Degrades gracefully (`serviceAvailable: false`) if `:5107` is offline.
+
+### `POST /api/hrms/ml/predict`
+- **Access:** `[Authorize(Roles = "Admin")]`
+- **Request Body (`MlPredictRequestDto`, snake_case):** `{ "department": "Nursing", "historical_attendance_rate": 65, "previous_absent_days": 10, "previous_late_arrivals": 5, "leave_history_count": 3, "day_of_week": "Monday", "month": 1, "working_days": 24, "shift": "Night" }`
+- **Responses:** `200 OK` (`MlPredictResponseDto`), `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `503 Service Unavailable`.
+
+### `GET /api/staffing-insights`
+- **Access:** `[Authorize(Roles = "Admin,Doctor,Nurse,FrontDesk")]` (`BillingStaff` and `Patient` receive `403 Forbidden`)
+- **Behavior:** Returns aggregated department-level staffing risk percentages, shortage watchlist departments, and today's active/present SQL headcount **without exposing any individual employee names, IDs, or HR personal details**.
+
+### Internal Python FastAPI Endpoints (`http://127.0.0.1:5107`, Swagger `/docs`)
+- `GET /health`
+- `GET /model/metrics`
+- `GET /predictions`
+- `GET /predictions/summary`
+- `POST /predict`
