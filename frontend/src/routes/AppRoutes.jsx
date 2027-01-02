@@ -23,6 +23,7 @@ import Payroll from '../pages/hrms/Payroll';
 import PayrollDetails from '../pages/hrms/PayrollDetails';
 import PayslipDetails from '../pages/hrms/PayslipDetails';
 import HRMSDashboard from '../pages/hrms/HRMSDashboard';
+import AbsenteeismPredictions from '../pages/hrms/AbsenteeismPredictions';
 import UserManagement from '../pages/hrms/UserManagement';
 import PracticeSettings from '../pages/hrms/PracticeSettings';
 import CareDashboard from '../pages/care/CareDashboard';
@@ -106,6 +107,7 @@ export default function AppRoutes() {
         <Route path="/hrms" element={<HRMSLayout />}>
           <Route index element={<Navigate to="/hrms/dashboard" replace />} />
           <Route path="dashboard" element={<HRMSDashboard />} />
+          <Route path="ml-predictions" element={<AbsenteeismPredictions />} />
           <Route path="employees" element={<EmployeeList />} />
           <Route path="employees/new" element={<AddEmployee />} />
           <Route path="employees/:id" element={<EmployeeDetails />} />

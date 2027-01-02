@@ -40,3 +40,9 @@ public class ForbiddenException : AppException
 {
     public ForbiddenException(string message) : base(message, 403) { }
 }
+
+public class ExternalServiceException : AppException
+{
+    public ExternalServiceException(string message, int statusCode = 503)
+        : base(message, statusCode) { }
+}

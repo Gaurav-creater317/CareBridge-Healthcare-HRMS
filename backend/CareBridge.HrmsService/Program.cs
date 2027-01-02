@@ -40,6 +40,13 @@ builder.Services.AddHttpClient<GroqChatClient>(client =>
 });
 builder.Services.AddScoped<IHrmsAiAssistantService, HrmsAiAssistantService>();
 
+builder.Services.AddHttpClient<IMlPredictionClient, MlPredictionClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["ServiceUrls:MlService"] ?? "http://localhost:5107");
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
+builder.Services.AddScoped<IAbsenteeismPredictionAppService, AbsenteeismPredictionAppService>();
+
 builder.Services.AddCareBridgeJwtAuthentication(builder.Configuration);
 builder.Services.AddAuthorization();
 builder.Services.AddCareBridgeSwagger(

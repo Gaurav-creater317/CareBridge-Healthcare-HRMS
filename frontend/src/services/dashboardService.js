@@ -16,6 +16,22 @@ const dashboardService = {
     const { data } = await api.post('/hrms/dashboard/ai-insights', payload);
     return data;
   },
+
+  async getMlAbsenteeismOverview(department = '') {
+    const params = department ? { department } : {};
+    const { data } = await api.get('/hrms/ml/overview', { params });
+    return data;
+  },
+
+  async predictEmployeeAbsenteeism(payload) {
+    const { data } = await api.post('/hrms/ml/predict', payload);
+    return data;
+  },
+
+  async getStaffingInsights() {
+    const { data } = await api.get('/staffing-insights');
+    return data;
+  },
 };
 
 export default dashboardService;

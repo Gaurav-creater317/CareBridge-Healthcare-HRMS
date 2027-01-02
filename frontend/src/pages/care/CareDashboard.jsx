@@ -7,6 +7,7 @@ import patientService from '../../services/patientService';
 import appointmentService from '../../services/appointmentService';
 import clinicalService from '../../services/clinicalService';
 import billingService from '../../services/billingService';
+import dashboardService from '../../services/dashboardService';
 import { formatDate } from '../../utils/dateUtils';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import ErrorState from '../../components/common/ErrorState';
@@ -19,6 +20,7 @@ export default function CareDashboard() {
   const [apptMetrics, setApptMetrics] = useState(null);
   const [clinicalMetrics, setClinicalMetrics] = useState(null);
   const [billingSummary, setBillingSummary] = useState(null);
+  const [staffingInsights, setStaffingInsights] = useState(null);
   const [recentPatients, setRecentPatients] = useState([]);
   const [schedule, setSchedule] = useState([]);
 
@@ -44,6 +46,7 @@ export default function CareDashboard() {
 
       if (['Admin', 'Doctor', 'Nurse'].includes(role)) {
         tasks.push(clinicalService.getEncounterMetrics().then(setClinicalMetrics));
+        tasks.push(dashboardService.getStaffingInsights().then(setStaffingInsights).catch(() => setStaffingInsights(null)));
       }
 
       if (['Admin', 'BillingStaff'].includes(role)) {
@@ -274,6 +277,54 @@ export default function CareDashboard() {
                 <span className="text-[#718096]">Denied ({billingSummary.deniedCount})</span>
                 <span className="font-bold text-[#c24141]">${billingSummary.deniedAmount.toFixed(2)}</span>
               </div>
+            </div>
+          )}
+
+          {staffingInsights && (
+            <div className="bg-white border border-[#e5ebf2] rounded-xl p-5 shadow-xs space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-sm font-bold text-[#17253b]">Staffing Risk Insights</h2>
+                  <p className="text-[11px] text-[#718096]">Aggregated ML planning summary (no employee PII)</p>
+                </div>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                    staffingInsights.overallRiskLevel === 'High'
+                      ? 'bg-red-50 text-red-700'
+                      : staffingInsights.overallRiskLevel === 'Moderate'
+                      ? 'bg-amber-50 text-amber-800'
+                      : 'bg-emerald-50 text-emerald-700'
+                  }`}
+                >
+                  {staffingInsights.overallRiskLevel} Risk
+                </span>
+              </div>
+              {staffingInsights.serviceAvailable ? (
+                <>
+                  <div className="flex justify-between text-xs py-1.5 border-b border-[#f0f3f7]">
+                    <span className="text-[#718096]">Predicted High-Risk Rate</span>
+                    <span className="font-bold text-[#17253b]">{staffingInsights.predictedHighRiskRatePercent}%</span>
+                  </div>
+                  <div className="flex justify-between text-xs py-1.5 border-b border-[#f0f3f7]">
+                    <span className="text-[#718096]">Today&apos;s Active / Present Staff</span>
+                    <span className="font-bold text-[#17253b]">
+                      {staffingInsights.actualPresentToday} / {staffingInsights.actualActiveEmployees}
+                    </span>
+                  </div>
+                  <div className="space-y-1.5 pt-1">
+                    {staffingInsights.departments.slice(0, 4).map((dept) => (
+                      <div key={dept.department} className="flex items-center justify-between text-[11px]">
+                        <span className="text-[#34445c] font-medium">{dept.department}</span>
+                        <span className="text-[#718096]">
+                          {dept.highRiskCount}/{dept.totalEmployees} ({dept.staffingRiskLevel})
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <p className="text-xs text-[#718096]">{staffingInsights.statusMessage}</p>
+              )}
             </div>
           )}
         </div>

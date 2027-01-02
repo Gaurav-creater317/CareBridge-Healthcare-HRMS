@@ -1,9 +1,10 @@
 import { NavLink, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Users, UserPlus, CalendarCheck, CalendarOff, SlidersHorizontal, Wallet, UserCog, Settings, LogOut, HeartPulse, X } from 'lucide-react';
+import { LayoutDashboard, BrainCircuit, Users, UserPlus, CalendarCheck, CalendarOff, SlidersHorizontal, Wallet, UserCog, Settings, LogOut, HeartPulse, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 const overviewItems = [
   { label: 'Dashboard', to: '/hrms/dashboard', icon: LayoutDashboard, end: true },
+  { label: 'Absenteeism ML', to: '/hrms/ml-predictions', icon: BrainCircuit, end: true },
 ];
 
 const workforceItems = [

@@ -16,3 +16,8 @@ logs/
 *.log
 .DS_Store
 Thumbs.db
+ml-service/.venv/
+ml-service/**/__pycache__/
+ml-service/.pytest_cache/
+ml-service/models/*.joblib
+ml-service/models/*.json
