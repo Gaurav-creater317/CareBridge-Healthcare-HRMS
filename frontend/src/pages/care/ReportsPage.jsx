@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { BarChart3, Download } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useAuth } from '../../context/AuthContext';
+import useToast from '../../hooks/useToast';
 import patientService from '../../services/patientService';
 import appointmentService from '../../services/appointmentService';
 import clinicalService from '../../services/clinicalService';
@@ -11,6 +12,7 @@ import ErrorState from '../../components/common/ErrorState';
 
 export default function ReportsPage() {
   const { user } = useAuth();
+  const { showSuccess } = useToast();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [patientMetrics, setPatientMetrics] = useState(null);
@@ -54,7 +56,8 @@ export default function ReportsPage() {
       ['Paid Claims Total ($)', billingSummary?.paidAmount?.toFixed(2) ?? '0.00'],
       ['Outstanding Balance ($)', billingSummary?.outstandingBalance?.toFixed(2) ?? '0.00'],
     ];
-    const csv = rows.map((r) => r.join(',')).join('\n');
+    const escapeCell = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+    const csv = `\uFEFF${rows.map((r) => r.map(escapeCell).join(',')).join('\r\n')}`;
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = window.URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -63,7 +66,8 @@ export default function ReportsPage() {
     document.body.appendChild(link);
     link.click();
     link.remove();
-    window.URL.revokeObjectURL(url);
+    setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+    showSuccess('Downloaded carebridge-practice-report.csv');
   };
 
   if (loading) return <LoadingSpinner label="Aggregating cross-service reports..." />;

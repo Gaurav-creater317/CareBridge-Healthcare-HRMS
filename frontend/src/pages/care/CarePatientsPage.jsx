@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link2, Plus, Search, Users, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import identityService from '../../services/identityService';
 import patientService from '../../services/patientService';
 import { getApiErrorMessage } from '../../services/api';
 import useDebounce from '../../hooks/useDebounce';
@@ -48,6 +49,23 @@ export default function CarePatientsPage() {
 
   const [linkModalPatient, setLinkModalPatient] = useState(null);
   const [linkUserId, setLinkUserId] = useState('');
+  const [patientUsers, setPatientUsers] = useState([]);
+  const [loadingPatientUsers, setLoadingPatientUsers] = useState(false);
+  const [linkSubmitting, setLinkSubmitting] = useState(false);
+  const [linkError, setLinkError] = useState('');
+
+  const fetchPatientPortalUsers = useCallback(async () => {
+    if (user?.role !== 'Admin') return;
+    setLoadingPatientUsers(true);
+    try {
+      const res = await identityService.getUsers({ page: 1, pageSize: 50, role: 'Patient', isActive: true });
+      setPatientUsers(res?.items || []);
+    } catch {
+      setPatientUsers([]);
+    } finally {
+      setLoadingPatientUsers(false);
+    }
+  }, [user?.role]);
 
   const fetchPatients = useCallback(async () => {
     setLoading(true);
@@ -70,6 +88,10 @@ export default function CarePatientsPage() {
   useEffect(() => {
     fetchPatients();
   }, [fetchPatients]);
+
+  useEffect(() => {
+    fetchPatientPortalUsers();
+  }, [fetchPatientPortalUsers]);
 
   const handleCreate = async (e) => {
     e.preventDefault();
@@ -101,15 +123,21 @@ export default function CarePatientsPage() {
   const handleLinkUser = async (e) => {
     e.preventDefault();
     if (!linkModalPatient) return;
+    setLinkError('');
+    setLinkSubmitting(true);
     try {
-      const numericId = linkUserId.trim() === '' ? null : Number(linkUserId.trim());
+      const numericId = linkUserId === '' ? null : Number(linkUserId);
       await patientService.linkUser(linkModalPatient.id, numericId);
-      showSuccess('Patient portal link updated.');
+      showSuccess(numericId ? 'Patient portal account linked.' : 'Patient portal account unlinked.');
       setLinkModalPatient(null);
       setLinkUserId('');
       fetchPatients();
     } catch (err) {
-      showError(getApiErrorMessage(err, 'Failed to bind portal user.'));
+      const message = getApiErrorMessage(err, 'Failed to bind portal user.');
+      setLinkError(message);
+      showError(message);
+    } finally {
+      setLinkSubmitting(false);
     }
   };
 
@@ -213,19 +241,32 @@ export default function CarePatientsPage() {
                         )}
                       </td>
                       <td className="py-3 px-4 text-right">
-                        {user?.role === 'Admin' && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setLinkModalPatient(p);
-                              setLinkUserId(p.userId ? String(p.userId) : '');
-                            }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#e5ebf2] text-xs font-semibold text-[#34445c] hover:bg-slate-100 cursor-pointer"
-                          >
-                            <Link2 className="w-3 h-3" />
-                            {p.userId ? `User #${p.userId}` : 'Link Portal User'}
-                          </button>
-                        )}
+                        {user?.role === 'Admin' && (() => {
+                          const linkedAccount = p.userId
+                            ? patientUsers.find((u) => u.id === p.userId)
+                            : null;
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setLinkError('');
+                                setLinkModalPatient(p);
+                                setLinkUserId(p.userId ? String(p.userId) : '');
+                                fetchPatientPortalUsers();
+                              }}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border text-xs font-semibold cursor-pointer ${
+                                p.userId
+                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                  : 'border-[#e5ebf2] text-[#34445c] hover:bg-slate-100'
+                              }`}
+                            >
+                              <Link2 className="w-3 h-3" />
+                              {p.userId
+                                ? (linkedAccount ? `Linked: ${linkedAccount.username}` : `Linked (#${p.userId})`)
+                                : 'Link Portal User'}
+                            </button>
+                          );
+                        })()}
                       </td>
                     </tr>
                   ))}
@@ -325,22 +366,60 @@ export default function CarePatientsPage() {
 
       {linkModalPatient && (
         <div className="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-sm shadow-xl border border-[#e5ebf2] p-5 space-y-4">
-            <h3 className="text-base font-bold text-[#17253b]">Link Patient Portal Account</h3>
+          <div className="bg-white rounded-2xl w-full max-w-md shadow-xl border border-[#e5ebf2] p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-[#17253b]">Link Patient Portal Account</h3>
+              <button
+                type="button"
+                onClick={() => setLinkModalPatient(null)}
+                className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
             <p className="text-xs text-[#718096]">
-              Bind a Patient-role user ID to <strong>{linkModalPatient.fullName}</strong> ({linkModalPatient.patientCode}). Leave blank to unlink.
+              Select an active <strong>Patient</strong> user account for <strong>{linkModalPatient.fullName}</strong> ({linkModalPatient.patientCode}).
             </p>
             <form onSubmit={handleLinkUser} className="space-y-3">
-              <input
-                type="number"
-                placeholder="Patient User ID (from User Management)"
-                value={linkUserId}
-                onChange={(e) => setLinkUserId(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-[#e5ebf2] rounded-lg"
-              />
-              <div className="flex justify-end gap-2">
-                <button type="button" onClick={() => setLinkModalPatient(null)} className="px-3 py-1.5 rounded-lg border border-[#e5ebf2] text-xs font-semibold cursor-pointer">Cancel</button>
-                <button type="submit" className="px-4 py-1.5 rounded-lg bg-[#2563eb] text-white text-xs font-semibold cursor-pointer">Save Binding</button>
+              {linkError && (
+                <div className="p-2.5 bg-red-50 border border-red-200 text-red-700 rounded-lg text-xs">
+                  {linkError}
+                </div>
+              )}
+              <div>
+                <label className="block text-xs font-semibold text-[#34445c] mb-1">Portal User Account</label>
+                <select
+                  value={linkUserId}
+                  onChange={(e) => setLinkUserId(e.target.value)}
+                  disabled={loadingPatientUsers || linkSubmitting}
+                  className="w-full px-3 py-2 text-sm border border-[#e5ebf2] rounded-lg bg-white"
+                >
+                  <option value="">-- Unlinked (No Portal Access) --</option>
+                  {patientUsers.map((u) => (
+                    <option key={u.id} value={String(u.id)}>
+                      {u.fullName} ({u.username} · {u.email})
+                    </option>
+                  ))}
+                </select>
+                {loadingPatientUsers && (
+                  <p className="text-[11px] text-[#8491a3] mt-1">Loading Patient-role accounts...</p>
+                )}
+              </div>
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setLinkModalPatient(null)}
+                  className="px-3 py-1.5 rounded-lg border border-[#e5ebf2] text-xs font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={loadingPatientUsers || linkSubmitting}
+                  className="px-4 py-1.5 rounded-lg bg-[#2563eb] text-white text-xs font-semibold disabled:opacity-60 cursor-pointer"
+                >
+                  {linkSubmitting ? 'Saving...' : 'Save Binding'}
+                </button>
               </div>
             </form>
           </div>
