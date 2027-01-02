@@ -54,7 +54,7 @@ public interface IAppointmentRepository
     Task<List<DoctorSchedule>> GetSchedulesAsync(int? doctorUserId = null, CancellationToken cancellationToken = default);
     Task<DoctorSchedule?> GetScheduleForDayAsync(int doctorUserId, DayOfWeek day, CancellationToken cancellationToken = default);
     Task UpsertScheduleAsync(DoctorSchedule schedule, CancellationToken cancellationToken = default);
-    Task<AppointmentMetricsDto> GetMetricsAsync(DateOnly today, CancellationToken cancellationToken = default);
+    Task<AppointmentMetricsDto> GetMetricsAsync(DateOnly today, int? doctorUserId = null, CancellationToken cancellationToken = default);
 }
 
 public interface IAppointmentAppService
@@ -81,6 +81,6 @@ public interface IAppointmentAppService
     Task<List<DoctorSlotDto>> GetDoctorSlotsAsync(int doctorUserId, DateOnly date, CancellationToken cancellationToken = default);
     Task<List<DoctorScheduleDto>> GetSchedulesAsync(int? doctorUserId = null, CancellationToken cancellationToken = default);
     Task<DoctorScheduleDto> UpsertScheduleAsync(UpsertDoctorScheduleDto dto, CancellationToken cancellationToken = default);
-    Task<AppointmentMetricsDto> GetMetricsAsync(CancellationToken cancellationToken = default);
+    Task<AppointmentMetricsDto> GetMetricsAsync(int? doctorUserId = null, CancellationToken cancellationToken = default);
     Task<AppointmentResponseDto> GetInternalByIdAsync(int id, CancellationToken cancellationToken = default);
 }

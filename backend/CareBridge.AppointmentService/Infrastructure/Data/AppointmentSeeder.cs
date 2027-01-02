@@ -13,43 +13,52 @@ public static class AppointmentSeeder
         IPatientInternalClient patientClient,
         CancellationToken cancellationToken = default)
     {
-        if (!await context.DoctorSchedules.AnyAsync(cancellationToken))
+        var doctors = await identityClient.GetUsersByRoleAsync("Doctor", cancellationToken);
+        var existingDoctorIds = await context.DoctorSchedules
+            .AsNoTracking()
+            .Select(s => s.DoctorUserId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        var addedSchedules = false;
+        foreach (var doc in doctors)
         {
-            var doctors = await identityClient.GetUsersByRoleAsync("Doctor", cancellationToken);
-            foreach (var doc in doctors)
+            if (existingDoctorIds.Contains(doc.Id))
             {
-                foreach (var day in new[]
-                {
-                    DayOfWeek.Monday,
-                    DayOfWeek.Tuesday,
-                    DayOfWeek.Wednesday,
-                    DayOfWeek.Thursday,
-                    DayOfWeek.Friday,
-                    DayOfWeek.Saturday
-                })
-                {
-                    context.DoctorSchedules.Add(new DoctorSchedule
-                    {
-                        DoctorUserId = doc.Id,
-                        DoctorName = doc.FullName,
-                        DayOfWeek = day,
-                        StartTime = new TimeOnly(9, 0),
-                        EndTime = new TimeOnly(17, 0),
-                        SlotDurationMinutes = 30,
-                        IsActive = true
-                    });
-                }
+                continue;
             }
 
-            if (doctors.Count > 0)
+            foreach (var day in new[]
             {
-                await context.SaveChangesAsync(cancellationToken);
+                DayOfWeek.Monday,
+                DayOfWeek.Tuesday,
+                DayOfWeek.Wednesday,
+                DayOfWeek.Thursday,
+                DayOfWeek.Friday,
+                DayOfWeek.Saturday
+            })
+            {
+                context.DoctorSchedules.Add(new DoctorSchedule
+                {
+                    DoctorUserId = doc.Id,
+                    DoctorName = doc.FullName,
+                    DayOfWeek = day,
+                    StartTime = new TimeOnly(9, 0),
+                    EndTime = new TimeOnly(17, 0),
+                    SlotDurationMinutes = 30,
+                    IsActive = true
+                });
             }
+            addedSchedules = true;
+        }
+
+        if (addedSchedules)
+        {
+            await context.SaveChangesAsync(cancellationToken);
         }
 
         if (!await context.Appointments.AnyAsync(cancellationToken))
         {
-            var doctors = await identityClient.GetUsersByRoleAsync("Doctor", cancellationToken);
             var primaryDoc = doctors.FirstOrDefault();
             if (primaryDoc is null)
             {

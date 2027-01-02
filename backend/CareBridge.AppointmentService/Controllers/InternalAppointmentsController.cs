@@ -30,7 +30,7 @@ public class InternalAppointmentsController : ControllerBase
     [ProducesResponseType(typeof(AppointmentMetricsDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<AppointmentMetricsDto>> GetMetrics(CancellationToken cancellationToken)
     {
-        var metrics = await _service.GetMetricsAsync(cancellationToken);
+        var metrics = await _service.GetMetricsAsync(null, cancellationToken);
         return Ok(metrics);
     }
 }

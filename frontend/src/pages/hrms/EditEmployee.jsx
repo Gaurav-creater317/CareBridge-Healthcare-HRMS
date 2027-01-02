@@ -5,6 +5,7 @@ import EmployeeForm from '../../components/forms/EmployeeForm';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import ErrorState from '../../components/common/ErrorState';
 import employeeService from '../../services/employeeService';
+import identityService from '../../services/identityService';
 import { getApiErrorMessage } from '../../services/api';
 import useToast from '../../hooks/useToast';
 
@@ -15,6 +16,7 @@ export default function EditEmployee() {
 
   const [employee, setEmployee] = useState(null);
   const [departments, setDepartments] = useState([]);
+  const [staffUsers, setStaffUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [backendError, setBackendError] = useState('');
@@ -24,12 +26,14 @@ export default function EditEmployee() {
     setLoading(true);
     setError('');
     try {
-      const [empData, deptData] = await Promise.all([
+      const [empData, deptData, usersPage] = await Promise.all([
         employeeService.getEmployeeById(id),
         employeeService.getDepartments(),
+        identityService.getUsers({ page: 1, pageSize: 50, isActive: true }).catch(() => ({ items: [] })),
       ]);
       setEmployee(empData);
       setDepartments(deptData || []);
+      setStaffUsers((usersPage?.items || []).filter((u) => u.role !== 'Patient'));
     } catch (err) {
       setError(getApiErrorMessage(err, 'Failed to load employee details.'));
     } finally {
@@ -50,7 +54,7 @@ export default function EditEmployee() {
         email: formData.email ? formData.email.trim() : null,
         departmentId: Number(formData.departmentId),
         monthlyGrossSalary: Number(formData.monthlyGrossSalary),
-        userId: employee?.userId ?? null,
+        userId: formData.userId ? Number(formData.userId) : null,
       };
       await employeeService.updateEmployee(id, payload);
       showSuccess('Employee details updated successfully.');
@@ -117,8 +121,10 @@ export default function EditEmployee() {
           monthlyGrossSalary: String(employee.monthlyGrossSalary),
           dateOfJoining: employee.dateOfJoining,
           employmentStatus: employee.employmentStatus,
+          userId: employee.userId ? String(employee.userId) : '',
         }}
         departments={departments}
+        staffUsers={staffUsers}
         onSubmit={handleUpdate}
         isSubmitting={isSubmitting}
         submitLabel="Update Employee"

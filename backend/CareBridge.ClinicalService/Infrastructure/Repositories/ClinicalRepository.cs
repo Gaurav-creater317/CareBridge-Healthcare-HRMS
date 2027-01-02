@@ -140,6 +140,7 @@ public class ClinicalRepository : IClinicalRepository
         int pageSize,
         string? status,
         string? search,
+        int? providerUserId = null,
         CancellationToken cancellationToken = default)
     {
         var query = _context.SoapNotes
@@ -149,6 +150,10 @@ public class ClinicalRepository : IClinicalRepository
             .Include(s => s.Amendments)
             .AsQueryable();
 
+        if (providerUserId.HasValue)
+        {
+            query = query.Where(s => s.Encounter.ProviderUserId == providerUserId.Value);
+        }
         if (!string.IsNullOrWhiteSpace(status) && Enum.TryParse<SoapNoteStatus>(status, true, out var parsed))
         {
             query = query.Where(s => s.Status == parsed);
@@ -210,10 +215,15 @@ public class ClinicalRepository : IClinicalRepository
         int? patientId,
         string? status,
         string? search,
+        int? prescribedByUserId = null,
         CancellationToken cancellationToken = default)
     {
         var query = _context.Prescriptions.AsNoTracking().AsQueryable();
 
+        if (prescribedByUserId.HasValue)
+        {
+            query = query.Where(p => p.PrescribedByUserId == prescribedByUserId.Value);
+        }
         if (patientId.HasValue)
         {
             query = query.Where(p => p.PatientId == patientId.Value);
@@ -268,17 +278,28 @@ public class ClinicalRepository : IClinicalRepository
         await _context.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<ClinicalMetricsDto> GetMetricsAsync(CancellationToken cancellationToken = default)
+    public async Task<ClinicalMetricsDto> GetMetricsAsync(int? providerUserId = null, CancellationToken cancellationToken = default)
     {
+        var encountersQuery = _context.Encounters.AsNoTracking().AsQueryable();
+        var soapQuery = _context.SoapNotes.AsNoTracking().AsQueryable();
+        var rxQuery = _context.Prescriptions.AsNoTracking().AsQueryable();
+
+        if (providerUserId.HasValue)
+        {
+            encountersQuery = encountersQuery.Where(e => e.ProviderUserId == providerUserId.Value);
+            soapQuery = soapQuery.Where(s => s.Encounter.ProviderUserId == providerUserId.Value);
+            rxQuery = rxQuery.Where(p => p.PrescribedByUserId == providerUserId.Value);
+        }
+
         return new ClinicalMetricsDto
         {
-            TotalEncounters = await _context.Encounters.CountAsync(cancellationToken),
-            OpenEncounters = await _context.Encounters.CountAsync(e => e.Status != EncounterStatus.Completed, cancellationToken),
-            RoomedEncounters = await _context.Encounters.CountAsync(e => e.Status == EncounterStatus.Roomed, cancellationToken),
-            SignedSoapNotes = await _context.SoapNotes.CountAsync(s => s.Status == SoapNoteStatus.Signed, cancellationToken),
-            PendingSignatureNotes = await _context.SoapNotes.CountAsync(s => s.Status == SoapNoteStatus.Draft, cancellationToken),
-            TotalPrescriptions = await _context.Prescriptions.CountAsync(cancellationToken),
-            ActivePrescriptions = await _context.Prescriptions.CountAsync(p => p.Status != PrescriptionStatus.Cancelled, cancellationToken)
+            TotalEncounters = await encountersQuery.CountAsync(cancellationToken),
+            OpenEncounters = await encountersQuery.CountAsync(e => e.Status != EncounterStatus.Completed, cancellationToken),
+            RoomedEncounters = await encountersQuery.CountAsync(e => e.Status == EncounterStatus.Roomed, cancellationToken),
+            SignedSoapNotes = await soapQuery.CountAsync(s => s.Status == SoapNoteStatus.Signed, cancellationToken),
+            PendingSignatureNotes = await soapQuery.CountAsync(s => s.Status == SoapNoteStatus.Draft, cancellationToken),
+            TotalPrescriptions = await rxQuery.CountAsync(cancellationToken),
+            ActivePrescriptions = await rxQuery.CountAsync(p => p.Status != PrescriptionStatus.Cancelled, cancellationToken)
         };
     }
 }

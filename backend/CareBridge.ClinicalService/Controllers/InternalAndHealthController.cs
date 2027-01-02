@@ -23,13 +23,13 @@ public class InternalClinicalController : ControllerBase
     [HttpGet("encounters/{id:int}")]
     public async Task<ActionResult<EncounterResponseDto>> GetEncounter(int id, CancellationToken cancellationToken)
     {
-        return Ok(await _encounterService.GetByIdAsync(id, cancellationToken));
+        return Ok(await _encounterService.GetByIdAsync(id, null, cancellationToken));
     }
 
     [HttpGet("metrics")]
     public async Task<ActionResult<ClinicalMetricsDto>> GetMetrics(CancellationToken cancellationToken)
     {
-        return Ok(await _repo.GetMetricsAsync(cancellationToken));
+        return Ok(await _repo.GetMetricsAsync(null, cancellationToken));
     }
 }
 

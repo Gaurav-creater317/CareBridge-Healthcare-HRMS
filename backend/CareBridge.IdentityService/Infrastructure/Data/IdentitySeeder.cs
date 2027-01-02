@@ -95,6 +95,8 @@ public static class IdentitySeeder
         await EnsureSeedUserAsync(context, passwordHasher, "nurse", "Alex Morgan, RN", "nurse@healthcare.local", Environment.GetEnvironmentVariable("DEV_NURSE_PASSWORD") ?? "Nurse@123", rolesByName[UserRole.Nurse.ToString()], cancellationToken);
         await EnsureSeedUserAsync(context, passwordHasher, "billing", "Casey Brooks", "billing@healthcare.local", Environment.GetEnvironmentVariable("DEV_BILLING_PASSWORD") ?? "Billing@123", rolesByName[UserRole.BillingStaff.ToString()], cancellationToken);
         await EnsureSeedUserAsync(context, passwordHasher, "patient", "Olivia Martinez", "patient@healthcare.local", Environment.GetEnvironmentVariable("DEV_PATIENT_PASSWORD") ?? "Patient@123", rolesByName[UserRole.Patient.ToString()], cancellationToken);
+        await EnsureSeedUserAsync(context, passwordHasher, "gaurav.mehra", "Gaurav Mehra", "gauravmehra26337@gmail.com", Environment.GetEnvironmentVariable("DEV_DOCTOR_PASSWORD") ?? "Doctor@123", rolesByName[UserRole.Doctor.ToString()], cancellationToken);
+        await EnsureSeedUserAsync(context, passwordHasher, "rahul.verma", "Rahul Verma", "rahul.verma.test@example.test", Environment.GetEnvironmentVariable("DEV_NURSE_PASSWORD") ?? "Nurse@123", rolesByName[UserRole.Nurse.ToString()], cancellationToken);
 
         if (!await context.PracticeSettings.AnyAsync(cancellationToken))
         {
@@ -113,7 +115,7 @@ public static class IdentitySeeder
         int roleId,
         CancellationToken cancellationToken)
     {
-        if (await context.Users.AnyAsync(u => u.Username == username, cancellationToken))
+        if (await context.Users.AnyAsync(u => u.Username == username || u.Email == email, cancellationToken))
         {
             return;
         }

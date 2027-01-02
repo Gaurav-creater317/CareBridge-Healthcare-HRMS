@@ -259,6 +259,15 @@ export default function EmployeeList() {
                       <td className="px-5 py-3.5">
                         <p className="text-slate-800 font-medium">{emp.departmentName}</p>
                         <p className="text-xs text-slate-500">{emp.designation}</p>
+                        <span
+                          className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                            emp.userId
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          {emp.userId ? `Login Linked (#${emp.userId})` : 'HR Only'}
+                        </span>
                       </td>
                       <td className="px-5 py-3.5 text-slate-600">{emp.shift}</td>
                       <td className="px-5 py-3.5 font-medium text-slate-800">

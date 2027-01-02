@@ -17,6 +17,7 @@ export default function EncountersPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const { showSuccess, showError } = useToast();
+  const isDoctor = user?.role === 'Doctor';
   const canRecordVitals = ['Doctor', 'Nurse'].includes(user?.role);
 
   const [data, setData] = useState({ items: [], totalCount: 0, page: 1, pageSize: 15, totalPages: 1 });
@@ -74,10 +75,11 @@ export default function EncountersPage() {
       ]);
       setPatients(patRes.items || []);
       setProviders(provRes || []);
+      const defaultProviderId = isDoctor && user?.id ? user.id : provRes?.[0]?.id;
       setEncForm((prev) => ({
         ...prev,
         patientId: patRes.items?.[0]?.id ? String(patRes.items[0].id) : '',
-        providerUserId: provRes?.[0]?.id ? String(provRes[0].id) : '',
+        providerUserId: defaultProviderId ? String(defaultProviderId) : '',
       }));
     } catch (err) {
       showError(getApiErrorMessage(err, 'Failed to load patients/providers.'));
@@ -274,7 +276,13 @@ export default function EncountersPage() {
               </div>
               <div>
                 <label className="block font-semibold mb-1">Provider (Doctor) *</label>
-                <select required value={encForm.providerUserId} onChange={(e) => setEncForm({ ...encForm, providerUserId: e.target.value })} className="w-full px-3 py-2 border border-[#e5ebf2] rounded-lg bg-white">
+                <select
+                  required
+                  disabled={isDoctor}
+                  value={encForm.providerUserId}
+                  onChange={(e) => setEncForm({ ...encForm, providerUserId: e.target.value })}
+                  className="w-full px-3 py-2 border border-[#e5ebf2] rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600"
+                >
                   {providers.map((d) => (
                     <option key={d.id} value={d.id}>{d.fullName}</option>
                   ))}

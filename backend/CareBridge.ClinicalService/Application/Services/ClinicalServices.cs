@@ -48,10 +48,16 @@ public class EncounterAppService : IEncounterAppService
         };
     }
 
-    public async Task<EncounterResponseDto> GetByIdAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<EncounterResponseDto> GetByIdAsync(int id, int? doctorScopeUserId = null, CancellationToken cancellationToken = default)
     {
         var encounter = await _repo.GetEncounterByIdAsync(id, includeDetails: true, cancellationToken)
             ?? throw new NotFoundException($"Encounter with ID {id} was not found.");
+
+        if (doctorScopeUserId.HasValue && encounter.ProviderUserId != doctorScopeUserId.Value)
+        {
+            throw new ForbiddenException("You can only access your own clinical encounters.");
+        }
+
         return ClinicalMapper.ToEncounterDto(encounter);
     }
 
@@ -99,10 +105,15 @@ public class EncounterAppService : IEncounterAppService
         return ClinicalMapper.ToEncounterDto(entity);
     }
 
-    public async Task<EncounterResponseDto> UpdateStatusAsync(int id, EncounterStatus status, CancellationToken cancellationToken = default)
+    public async Task<EncounterResponseDto> UpdateStatusAsync(int id, EncounterStatus status, int? doctorScopeUserId = null, CancellationToken cancellationToken = default)
     {
         var encounter = await _repo.GetEncounterByIdAsync(id, includeDetails: true, cancellationToken)
             ?? throw new NotFoundException($"Encounter with ID {id} was not found.");
+
+        if (doctorScopeUserId.HasValue && encounter.ProviderUserId != doctorScopeUserId.Value)
+        {
+            throw new ForbiddenException("You can only update your own clinical encounters.");
+        }
 
         encounter.Status = status;
         await _repo.UpdateEncounterAsync(encounter, cancellationToken);
@@ -119,10 +130,15 @@ public class VitalAppService : IVitalAppService
         _repo = repo;
     }
 
-    public async Task<List<VitalResponseDto>> GetByEncounterAsync(int encounterId, CancellationToken cancellationToken = default)
+    public async Task<List<VitalResponseDto>> GetByEncounterAsync(int encounterId, int? doctorScopeUserId = null, CancellationToken cancellationToken = default)
     {
         var encounter = await _repo.GetEncounterByIdAsync(encounterId, cancellationToken: cancellationToken)
             ?? throw new NotFoundException($"Encounter with ID {encounterId} was not found.");
+
+        if (doctorScopeUserId.HasValue && encounter.ProviderUserId != doctorScopeUserId.Value)
+        {
+            throw new ForbiddenException("You can only view vitals for your own clinical encounters.");
+        }
 
         var vitals = await _repo.GetVitalsByEncounterAsync(encounter.Id, cancellationToken);
         return vitals.Select(ClinicalMapper.ToVitalDto).ToList();
@@ -132,10 +148,16 @@ public class VitalAppService : IVitalAppService
         RecordVitalDto dto,
         int userId,
         string fullName,
+        int? doctorScopeUserId = null,
         CancellationToken cancellationToken = default)
     {
         var encounter = await _repo.GetEncounterByIdAsync(dto.EncounterId, cancellationToken: cancellationToken)
             ?? throw new NotFoundException($"Encounter with ID {dto.EncounterId} was not found.");
+
+        if (doctorScopeUserId.HasValue && encounter.ProviderUserId != doctorScopeUserId.Value)
+        {
+            throw new ForbiddenException("You can only record vitals for your own clinical encounters.");
+        }
 
         var vital = new Vital
         {
@@ -180,11 +202,12 @@ public class SoapNoteAppService : ISoapNoteAppService
         int pageSize = 20,
         string? status = null,
         string? search = null,
+        int? providerUserId = null,
         CancellationToken cancellationToken = default)
     {
         var safePage = Math.Max(1, page);
         var safeSize = Math.Clamp(pageSize, 1, 50);
-        var (items, totalCount) = await _repo.GetSoapNotesPagedAsync(safePage, safeSize, status, search, cancellationToken);
+        var (items, totalCount) = await _repo.GetSoapNotesPagedAsync(safePage, safeSize, status, search, providerUserId, cancellationToken);
 
         return new PagedResultDto<SoapNoteResponseDto>
         {
@@ -195,23 +218,45 @@ public class SoapNoteAppService : ISoapNoteAppService
         };
     }
 
-    public async Task<SoapNoteResponseDto?> GetByEncounterAsync(int encounterId, CancellationToken cancellationToken = default)
+    public async Task<SoapNoteResponseDto?> GetByEncounterAsync(int encounterId, int? doctorScopeUserId = null, CancellationToken cancellationToken = default)
     {
+        if (doctorScopeUserId.HasValue)
+        {
+            var encounter = await _repo.GetEncounterByIdAsync(encounterId, cancellationToken: cancellationToken)
+                ?? throw new NotFoundException($"Encounter with ID {encounterId} was not found.");
+
+            if (encounter.ProviderUserId != doctorScopeUserId.Value)
+            {
+                throw new ForbiddenException("You can only view SOAP notes for your own clinical encounters.");
+            }
+        }
+
         var note = await _repo.GetSoapNoteByEncounterIdAsync(encounterId, cancellationToken);
         return note is null ? null : ClinicalMapper.ToSoapDto(note);
     }
 
-    public async Task<SoapNoteResponseDto> GetByIdAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<SoapNoteResponseDto> GetByIdAsync(int id, int? doctorScopeUserId = null, CancellationToken cancellationToken = default)
     {
         var note = await _repo.GetSoapNoteByIdAsync(id, cancellationToken)
             ?? throw new NotFoundException($"SOAP Note with ID {id} was not found.");
+
+        if (doctorScopeUserId.HasValue && note.Encounter?.ProviderUserId != doctorScopeUserId.Value)
+        {
+            throw new ForbiddenException("You can only view SOAP notes for your own clinical encounters.");
+        }
+
         return ClinicalMapper.ToSoapDto(note);
     }
 
-    public async Task<SoapNoteResponseDto> SaveDraftAsync(SaveSoapDraftDto dto, CancellationToken cancellationToken = default)
+    public async Task<SoapNoteResponseDto> SaveDraftAsync(SaveSoapDraftDto dto, int? doctorScopeUserId = null, CancellationToken cancellationToken = default)
     {
         var encounter = await _repo.GetEncounterByIdAsync(dto.EncounterId, includeDetails: true, cancellationToken)
             ?? throw new NotFoundException($"Encounter with ID {dto.EncounterId} was not found.");
+
+        if (doctorScopeUserId.HasValue && encounter.ProviderUserId != doctorScopeUserId.Value)
+        {
+            throw new ForbiddenException("You can only draft SOAP notes for your own clinical encounters.");
+        }
 
         var existing = await _repo.GetSoapNoteByEncounterIdAsync(encounter.Id, cancellationToken);
         if (existing is not null)
@@ -268,6 +313,11 @@ public class SoapNoteAppService : ISoapNoteAppService
         var note = await _repo.GetSoapNoteByIdAsync(id, cancellationToken)
             ?? throw new NotFoundException($"SOAP Note with ID {id} was not found.");
 
+        if (note.Encounter is not null && note.Encounter.ProviderUserId != doctorUserId)
+        {
+            throw new ForbiddenException("You can only sign SOAP notes for your own clinical encounters.");
+        }
+
         if (note.IsLocked || note.Status == SoapNoteStatus.Signed)
         {
             throw new ConflictException("This SOAP note is already signed and locked.");
@@ -307,6 +357,11 @@ public class SoapNoteAppService : ISoapNoteAppService
     {
         var note = await _repo.GetSoapNoteByIdAsync(id, cancellationToken)
             ?? throw new NotFoundException($"SOAP Note with ID {id} was not found.");
+
+        if (note.Encounter is not null && note.Encounter.ProviderUserId != doctorUserId)
+        {
+            throw new ForbiddenException("You can only amend SOAP notes for your own clinical encounters.");
+        }
 
         if (note.Status != SoapNoteStatus.Signed || !note.IsLocked)
         {
@@ -382,11 +437,12 @@ public class PrescriptionAppService : IPrescriptionAppService
         int? patientId = null,
         string? status = null,
         string? search = null,
+        int? prescribedByUserId = null,
         CancellationToken cancellationToken = default)
     {
         var safePage = Math.Max(1, page);
         var safeSize = Math.Clamp(pageSize, 1, 50);
-        var (items, totalCount) = await _repo.GetPrescriptionsPagedAsync(safePage, safeSize, patientId, status, search, cancellationToken);
+        var (items, totalCount) = await _repo.GetPrescriptionsPagedAsync(safePage, safeSize, patientId, status, search, prescribedByUserId, cancellationToken);
 
         return new PagedResultDto<PrescriptionResponseDto>
         {
@@ -408,7 +464,7 @@ public class PrescriptionAppService : IPrescriptionAppService
 
         var safePage = Math.Max(1, page);
         var safeSize = Math.Clamp(pageSize, 1, 50);
-        var (items, totalCount) = await _repo.GetPrescriptionsPagedAsync(safePage, safeSize, patient.Id, null, null, cancellationToken);
+        var (items, totalCount) = await _repo.GetPrescriptionsPagedAsync(safePage, safeSize, patient.Id, null, null, null, cancellationToken);
 
         return new PagedResultDto<PrescriptionResponseDto>
         {
@@ -437,6 +493,11 @@ public class PrescriptionAppService : IPrescriptionAppService
             {
                 throw new ValidationException("Selected encounter does not belong to the selected patient.");
             }
+
+            if (encounter.ProviderUserId != doctorUserId)
+            {
+                throw new ForbiddenException("You can only prescribe under your own clinical encounters.");
+            }
         }
 
         var code = await _repo.GenerateNextPrescriptionCodeAsync(cancellationToken);
@@ -463,10 +524,15 @@ public class PrescriptionAppService : IPrescriptionAppService
         return ClinicalMapper.ToPrescriptionDto(rx);
     }
 
-    public async Task<PrescriptionResponseDto> UpdateStatusAsync(int id, PrescriptionStatus status, CancellationToken cancellationToken = default)
+    public async Task<PrescriptionResponseDto> UpdateStatusAsync(int id, PrescriptionStatus status, int? doctorScopeUserId = null, CancellationToken cancellationToken = default)
     {
         var rx = await _repo.GetPrescriptionByIdAsync(id, cancellationToken)
             ?? throw new NotFoundException($"Prescription with ID {id} was not found.");
+
+        if (doctorScopeUserId.HasValue && rx.PrescribedByUserId != doctorScopeUserId.Value)
+        {
+            throw new ForbiddenException("You can only update prescriptions that you issued.");
+        }
 
         rx.Status = status;
         await _repo.UpdatePrescriptionAsync(rx, cancellationToken);

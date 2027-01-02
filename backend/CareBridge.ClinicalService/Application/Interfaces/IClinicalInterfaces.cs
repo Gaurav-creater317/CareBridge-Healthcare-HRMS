@@ -46,41 +46,41 @@ public interface IClinicalRepository
 
     Task<SoapNote?> GetSoapNoteByIdAsync(int id, CancellationToken cancellationToken = default);
     Task<SoapNote?> GetSoapNoteByEncounterIdAsync(int encounterId, CancellationToken cancellationToken = default);
-    Task<(List<SoapNote> Items, int TotalCount)> GetSoapNotesPagedAsync(int page, int pageSize, string? status, string? search, CancellationToken cancellationToken = default);
+    Task<(List<SoapNote> Items, int TotalCount)> GetSoapNotesPagedAsync(int page, int pageSize, string? status, string? search, int? providerUserId = null, CancellationToken cancellationToken = default);
     Task<List<Encounter>> GetSignedEncountersForPatientAsync(int patientId, CancellationToken cancellationToken = default);
     Task AddSoapNoteAsync(SoapNote note, CancellationToken cancellationToken = default);
     Task UpdateSoapNoteAsync(SoapNote note, CancellationToken cancellationToken = default);
     Task AddSoapAmendmentAsync(SoapNoteAmendment amendment, CancellationToken cancellationToken = default);
 
     Task<Prescription?> GetPrescriptionByIdAsync(int id, CancellationToken cancellationToken = default);
-    Task<(List<Prescription> Items, int TotalCount)> GetPrescriptionsPagedAsync(int page, int pageSize, int? patientId, string? status, string? search, CancellationToken cancellationToken = default);
+    Task<(List<Prescription> Items, int TotalCount)> GetPrescriptionsPagedAsync(int page, int pageSize, int? patientId, string? status, string? search, int? prescribedByUserId = null, CancellationToken cancellationToken = default);
     Task<string> GenerateNextPrescriptionCodeAsync(CancellationToken cancellationToken = default);
     Task AddPrescriptionAsync(Prescription prescription, CancellationToken cancellationToken = default);
     Task UpdatePrescriptionAsync(Prescription prescription, CancellationToken cancellationToken = default);
 
-    Task<ClinicalMetricsDto> GetMetricsAsync(CancellationToken cancellationToken = default);
+    Task<ClinicalMetricsDto> GetMetricsAsync(int? providerUserId = null, CancellationToken cancellationToken = default);
 }
 
 public interface IEncounterAppService
 {
     Task<PagedResultDto<EncounterResponseDto>> GetEncountersAsync(int page = 1, int pageSize = 20, string? status = null, int? patientId = null, int? providerUserId = null, string? search = null, CancellationToken cancellationToken = default);
-    Task<EncounterResponseDto> GetByIdAsync(int id, CancellationToken cancellationToken = default);
+    Task<EncounterResponseDto> GetByIdAsync(int id, int? doctorScopeUserId = null, CancellationToken cancellationToken = default);
     Task<EncounterResponseDto> CreateAsync(CreateEncounterDto dto, CancellationToken cancellationToken = default);
-    Task<EncounterResponseDto> UpdateStatusAsync(int id, EncounterStatus status, CancellationToken cancellationToken = default);
+    Task<EncounterResponseDto> UpdateStatusAsync(int id, EncounterStatus status, int? doctorScopeUserId = null, CancellationToken cancellationToken = default);
 }
 
 public interface IVitalAppService
 {
-    Task<List<VitalResponseDto>> GetByEncounterAsync(int encounterId, CancellationToken cancellationToken = default);
-    Task<VitalResponseDto> RecordVitalAsync(RecordVitalDto dto, int userId, string fullName, CancellationToken cancellationToken = default);
+    Task<List<VitalResponseDto>> GetByEncounterAsync(int encounterId, int? doctorScopeUserId = null, CancellationToken cancellationToken = default);
+    Task<VitalResponseDto> RecordVitalAsync(RecordVitalDto dto, int userId, string fullName, int? doctorScopeUserId = null, CancellationToken cancellationToken = default);
 }
 
 public interface ISoapNoteAppService
 {
-    Task<PagedResultDto<SoapNoteResponseDto>> GetAllAsync(int page = 1, int pageSize = 20, string? status = null, string? search = null, CancellationToken cancellationToken = default);
-    Task<SoapNoteResponseDto?> GetByEncounterAsync(int encounterId, CancellationToken cancellationToken = default);
-    Task<SoapNoteResponseDto> GetByIdAsync(int id, CancellationToken cancellationToken = default);
-    Task<SoapNoteResponseDto> SaveDraftAsync(SaveSoapDraftDto dto, CancellationToken cancellationToken = default);
+    Task<PagedResultDto<SoapNoteResponseDto>> GetAllAsync(int page = 1, int pageSize = 20, string? status = null, string? search = null, int? providerUserId = null, CancellationToken cancellationToken = default);
+    Task<SoapNoteResponseDto?> GetByEncounterAsync(int encounterId, int? doctorScopeUserId = null, CancellationToken cancellationToken = default);
+    Task<SoapNoteResponseDto> GetByIdAsync(int id, int? doctorScopeUserId = null, CancellationToken cancellationToken = default);
+    Task<SoapNoteResponseDto> SaveDraftAsync(SaveSoapDraftDto dto, int? doctorScopeUserId = null, CancellationToken cancellationToken = default);
     Task<SoapNoteResponseDto> SignAsync(int id, int doctorUserId, string doctorName, CancellationToken cancellationToken = default);
     Task<SoapNoteResponseDto> AddAmendmentAsync(int id, CreateSoapAmendmentDto dto, int doctorUserId, string doctorName, CancellationToken cancellationToken = default);
     Task<List<PatientVisitSummaryDto>> GetMySignedVisitSummariesAsync(int patientUserId, CancellationToken cancellationToken = default);
@@ -88,8 +88,8 @@ public interface ISoapNoteAppService
 
 public interface IPrescriptionAppService
 {
-    Task<PagedResultDto<PrescriptionResponseDto>> GetAllAsync(int page = 1, int pageSize = 20, int? patientId = null, string? status = null, string? search = null, CancellationToken cancellationToken = default);
+    Task<PagedResultDto<PrescriptionResponseDto>> GetAllAsync(int page = 1, int pageSize = 20, int? patientId = null, string? status = null, string? search = null, int? prescribedByUserId = null, CancellationToken cancellationToken = default);
     Task<PagedResultDto<PrescriptionResponseDto>> GetMyPrescriptionsAsync(int patientUserId, int page = 1, int pageSize = 20, CancellationToken cancellationToken = default);
     Task<PrescriptionResponseDto> CreateAsync(CreatePrescriptionDto dto, int doctorUserId, string doctorName, CancellationToken cancellationToken = default);
-    Task<PrescriptionResponseDto> UpdateStatusAsync(int id, PrescriptionStatus status, CancellationToken cancellationToken = default);
+    Task<PrescriptionResponseDto> UpdateStatusAsync(int id, PrescriptionStatus status, int? doctorScopeUserId = null, CancellationToken cancellationToken = default);
 }

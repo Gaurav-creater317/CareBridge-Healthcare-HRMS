@@ -166,19 +166,23 @@ public class AppointmentRepository : IAppointmentRepository
         schedule.Id = existing.Id;
     }
 
-    public async Task<AppointmentMetricsDto> GetMetricsAsync(DateOnly today, CancellationToken cancellationToken = default)
+    public async Task<AppointmentMetricsDto> GetMetricsAsync(DateOnly today, int? doctorUserId = null, CancellationToken cancellationToken = default)
     {
         var weekStart = today.AddDays(-6);
-        var total = await _context.Appointments.CountAsync(cancellationToken);
-        var todayList = await _context.Appointments
-            .AsNoTracking()
+        var baseQuery = _context.Appointments.AsNoTracking().AsQueryable();
+        if (doctorUserId.HasValue)
+        {
+            baseQuery = baseQuery.Where(a => a.DoctorUserId == doctorUserId.Value);
+        }
+
+        var total = await baseQuery.CountAsync(cancellationToken);
+        var todayList = await baseQuery
             .Where(a => a.AppointmentDate == today)
             .Select(a => a.Status)
             .ToListAsync(cancellationToken);
 
-        var cancelled = await _context.Appointments.CountAsync(a => a.Status == AppointmentStatus.Cancelled, cancellationToken);
-        var recentDates = await _context.Appointments
-            .AsNoTracking()
+        var cancelled = await baseQuery.CountAsync(a => a.Status == AppointmentStatus.Cancelled, cancellationToken);
+        var recentDates = await baseQuery
             .Where(a => a.AppointmentDate >= weekStart && a.AppointmentDate <= today)
             .Select(a => a.AppointmentDate)
             .ToListAsync(cancellationToken);

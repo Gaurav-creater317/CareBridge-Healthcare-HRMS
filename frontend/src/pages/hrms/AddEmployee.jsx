@@ -4,6 +4,7 @@ import { ArrowLeft, UserPlus } from 'lucide-react';
 import EmployeeForm from '../../components/forms/EmployeeForm';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import employeeService from '../../services/employeeService';
+import identityService from '../../services/identityService';
 import { getApiErrorMessage } from '../../services/api';
 import useToast from '../../hooks/useToast';
 
@@ -12,14 +13,20 @@ export default function AddEmployee() {
   const { showSuccess, showError } = useToast();
 
   const [departments, setDepartments] = useState([]);
+  const [staffUsers, setStaffUsers] = useState([]);
   const [loadingDeps, setLoadingDeps] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [backendError, setBackendError] = useState('');
 
   useEffect(() => {
-    employeeService
-      .getDepartments()
-      .then((data) => setDepartments(data || []))
+    Promise.all([
+      employeeService.getDepartments(),
+      identityService.getUsers({ page: 1, pageSize: 50, isActive: true }).catch(() => ({ items: [] })),
+    ])
+      .then(([deptList, usersPage]) => {
+        setDepartments(deptList || []);
+        setStaffUsers((usersPage?.items || []).filter((u) => u.role !== 'Patient'));
+      })
       .catch((err) => {
         showError(getApiErrorMessage(err, 'Failed to load departments.'));
       })
@@ -35,6 +42,7 @@ export default function AddEmployee() {
         email: formData.email ? formData.email.trim() : null,
         departmentId: Number(formData.departmentId),
         monthlyGrossSalary: Number(formData.monthlyGrossSalary),
+        userId: formData.userId ? Number(formData.userId) : null,
       };
       const created = await employeeService.createEmployee(payload);
       showSuccess(`Employee added successfully! Code: ${created.employeeCode}`);
@@ -78,6 +86,7 @@ export default function AddEmployee() {
 
       <EmployeeForm
         departments={departments}
+        staffUsers={staffUsers}
         onSubmit={handleSubmit}
         isSubmitting={isSubmitting}
         submitLabel="Create Employee"

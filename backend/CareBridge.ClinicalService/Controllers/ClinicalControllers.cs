@@ -25,7 +25,7 @@ public class EncountersController : ControllerBase
     [HttpGet("metrics")]
     public async Task<ActionResult<ClinicalMetricsDto>> GetMetrics(CancellationToken cancellationToken)
     {
-        return Ok(await _repo.GetMetricsAsync(cancellationToken));
+        return Ok(await _repo.GetMetricsAsync(GetDoctorScopeUserId(), cancellationToken));
     }
 
     [HttpGet]
@@ -38,13 +38,14 @@ public class EncountersController : ControllerBase
         [FromQuery] string? search = null,
         CancellationToken cancellationToken = default)
     {
-        return Ok(await _service.GetEncountersAsync(page, pageSize, status, patientId, providerUserId, search, cancellationToken));
+        var effectiveProviderId = GetDoctorScopeUserId() ?? providerUserId;
+        return Ok(await _service.GetEncountersAsync(page, pageSize, status, patientId, effectiveProviderId, search, cancellationToken));
     }
 
     [HttpGet("{id:int}")]
     public async Task<ActionResult<EncounterResponseDto>> GetById(int id, CancellationToken cancellationToken)
     {
-        return Ok(await _service.GetByIdAsync(id, cancellationToken));
+        return Ok(await _service.GetByIdAsync(id, GetDoctorScopeUserId(), cancellationToken));
     }
 
     [HttpPost]
@@ -52,6 +53,11 @@ public class EncountersController : ControllerBase
         [FromBody] CreateEncounterDto request,
         CancellationToken cancellationToken)
     {
+        var doctorScope = GetDoctorScopeUserId();
+        if (doctorScope.HasValue)
+        {
+            request.ProviderUserId = doctorScope.Value;
+        }
         var created = await _service.CreateAsync(request, cancellationToken);
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
     }
@@ -62,7 +68,17 @@ public class EncountersController : ControllerBase
         [FromBody] UpdateEncounterStatusDto request,
         CancellationToken cancellationToken)
     {
-        return Ok(await _service.UpdateStatusAsync(id, request.Status, cancellationToken));
+        return Ok(await _service.UpdateStatusAsync(id, request.Status, GetDoctorScopeUserId(), cancellationToken));
+    }
+
+    private int? GetDoctorScopeUserId()
+    {
+        if (!User.IsInRole("Doctor"))
+        {
+            return null;
+        }
+        var idClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return int.TryParse(idClaim, out var userId) ? userId : null;
     }
 }
 
@@ -81,7 +97,10 @@ public class VitalsController : ControllerBase
     [Authorize(Roles = "Admin,Doctor,Nurse")]
     public async Task<ActionResult<List<VitalResponseDto>>> GetByEncounter(int encounterId, CancellationToken cancellationToken)
     {
-        return Ok(await _service.GetByEncounterAsync(encounterId, cancellationToken));
+        var doctorScope = User.IsInRole("Doctor") && int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var docId)
+            ? docId
+            : (int?)null;
+        return Ok(await _service.GetByEncounterAsync(encounterId, doctorScope, cancellationToken));
     }
 
     [HttpPost]
@@ -96,7 +115,8 @@ public class VitalsController : ControllerBase
             throw new UnauthorizedException("Invalid authentication token.");
         }
         var fullName = User.FindFirstValue(ClaimTypes.GivenName) ?? User.FindFirstValue(ClaimTypes.Name) ?? "Clinician";
-        return Ok(await _service.RecordVitalAsync(request, userId, fullName, cancellationToken));
+        var doctorScope = User.IsInRole("Doctor") ? userId : (int?)null;
+        return Ok(await _service.RecordVitalAsync(request, userId, fullName, doctorScope, cancellationToken));
     }
 }
 
@@ -120,7 +140,7 @@ public class SoapNotesController : ControllerBase
         [FromQuery] string? search = null,
         CancellationToken cancellationToken = default)
     {
-        return Ok(await _service.GetAllAsync(page, pageSize, status, search, cancellationToken));
+        return Ok(await _service.GetAllAsync(page, pageSize, status, search, GetDoctorScopeUserId(), cancellationToken));
     }
 
     [HttpGet("my-summaries")]
@@ -135,7 +155,7 @@ public class SoapNotesController : ControllerBase
     [Authorize(Roles = "Admin,Doctor,Nurse")]
     public async Task<ActionResult<SoapNoteResponseDto>> GetByEncounter(int encounterId, CancellationToken cancellationToken)
     {
-        var note = await _service.GetByEncounterAsync(encounterId, cancellationToken);
+        var note = await _service.GetByEncounterAsync(encounterId, GetDoctorScopeUserId(), cancellationToken);
         return note is null ? NotFound() : Ok(note);
     }
 
@@ -143,7 +163,7 @@ public class SoapNotesController : ControllerBase
     [Authorize(Roles = "Admin,Doctor,Nurse")]
     public async Task<ActionResult<SoapNoteResponseDto>> GetById(int id, CancellationToken cancellationToken)
     {
-        return Ok(await _service.GetByIdAsync(id, cancellationToken));
+        return Ok(await _service.GetByIdAsync(id, GetDoctorScopeUserId(), cancellationToken));
     }
 
     [HttpPost("draft")]
@@ -152,7 +172,7 @@ public class SoapNotesController : ControllerBase
         [FromBody] SaveSoapDraftDto request,
         CancellationToken cancellationToken)
     {
-        return Ok(await _service.SaveDraftAsync(request, cancellationToken));
+        return Ok(await _service.SaveDraftAsync(request, GetDoctorScopeUserId(), cancellationToken));
     }
 
     [HttpPost("{id:int}/sign")]
@@ -172,6 +192,16 @@ public class SoapNotesController : ControllerBase
     {
         var (doctorUserId, doctorName) = GetCurrentActor();
         return Ok(await _service.AddAmendmentAsync(id, request, doctorUserId, doctorName, cancellationToken));
+    }
+
+    private int? GetDoctorScopeUserId()
+    {
+        if (!User.IsInRole("Doctor"))
+        {
+            return null;
+        }
+        var idClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return int.TryParse(idClaim, out var userId) ? userId : null;
     }
 
     private (int UserId, string FullName) GetCurrentActor()
@@ -207,7 +237,10 @@ public class PrescriptionsController : ControllerBase
         [FromQuery] string? search = null,
         CancellationToken cancellationToken = default)
     {
-        return Ok(await _service.GetAllAsync(page, pageSize, patientId, status, search, cancellationToken));
+        var doctorScope = User.IsInRole("Doctor") && int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var docId)
+            ? docId
+            : (int?)null;
+        return Ok(await _service.GetAllAsync(page, pageSize, patientId, status, search, doctorScope, cancellationToken));
     }
 
     [HttpGet("my")]
@@ -248,6 +281,9 @@ public class PrescriptionsController : ControllerBase
         [FromBody] UpdatePrescriptionStatusDto request,
         CancellationToken cancellationToken)
     {
-        return Ok(await _service.UpdateStatusAsync(id, request.Status, cancellationToken));
+        var doctorScope = User.IsInRole("Doctor") && int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var docId)
+            ? docId
+            : (int?)null;
+        return Ok(await _service.UpdateStatusAsync(id, request.Status, doctorScope, cancellationToken));
     }
 }

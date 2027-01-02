@@ -129,6 +129,10 @@ public class AppointmentAppService : IAppointmentAppService
                 throw new ForbiddenException("You can only view your own appointments.");
             }
         }
+        else if (currentRole.Equals("Doctor", StringComparison.OrdinalIgnoreCase) && appointment.DoctorUserId != currentUserId)
+        {
+            throw new ForbiddenException("You can only view your own appointments.");
+        }
 
         return MapToResponse(appointment);
     }
@@ -160,8 +164,12 @@ public class AppointmentAppService : IAppointmentAppService
             throw new ValidationException("Cannot schedule appointments for an Inactive patient.");
         }
 
-        var doctor = await _identityClient.GetUserByIdAsync(dto.DoctorUserId, cancellationToken)
-            ?? throw new NotFoundException($"Doctor user with ID {dto.DoctorUserId} was not found.");
+        var targetDoctorUserId = currentRole.Equals("Doctor", StringComparison.OrdinalIgnoreCase)
+            ? currentUserId
+            : dto.DoctorUserId;
+
+        var doctor = await _identityClient.GetUserByIdAsync(targetDoctorUserId, cancellationToken)
+            ?? throw new NotFoundException($"Doctor user with ID {targetDoctorUserId} was not found.");
 
         if (!doctor.IsActive || !doctor.Role.Equals("Doctor", StringComparison.OrdinalIgnoreCase))
         {
@@ -216,6 +224,10 @@ public class AppointmentAppService : IAppointmentAppService
             {
                 throw new ForbiddenException("You can only reschedule your own appointments.");
             }
+        }
+        else if (currentRole.Equals("Doctor", StringComparison.OrdinalIgnoreCase) && appointment.DoctorUserId != currentUserId)
+        {
+            throw new ForbiddenException("You can only reschedule your own appointments.");
         }
 
         if (appointment.Status is AppointmentStatus.Completed or AppointmentStatus.Cancelled)
@@ -272,6 +284,10 @@ public class AppointmentAppService : IAppointmentAppService
                 throw new ForbiddenException("Patients may only cancel their own appointments.");
             }
         }
+        else if (currentRole.Equals("Doctor", StringComparison.OrdinalIgnoreCase) && appointment.DoctorUserId != currentUserId)
+        {
+            throw new ForbiddenException("You can only update your own appointments.");
+        }
 
         ValidateStatusTransition(appointment.Status, dto.Status);
 
@@ -301,9 +317,36 @@ public class AppointmentAppService : IAppointmentAppService
         CancellationToken cancellationToken = default)
     {
         var schedule = await _repository.GetScheduleForDayAsync(doctorUserId, date.DayOfWeek, cancellationToken);
-        if (schedule is null || !schedule.IsActive)
+        TimeOnly scheduleStart;
+        TimeOnly scheduleEnd;
+        int slotMinutes;
+
+        if (schedule is not null)
         {
-            return new List<DoctorSlotDto>();
+            if (!schedule.IsActive)
+            {
+                return new List<DoctorSlotDto>();
+            }
+            scheduleStart = schedule.StartTime;
+            scheduleEnd = schedule.EndTime;
+            slotMinutes = Math.Clamp(schedule.SlotDurationMinutes, 15, 60);
+        }
+        else
+        {
+            if (date.DayOfWeek == DayOfWeek.Sunday)
+            {
+                return new List<DoctorSlotDto>();
+            }
+
+            var doctor = await _identityClient.GetUserByIdAsync(doctorUserId, cancellationToken);
+            if (doctor is null || !doctor.IsActive || !doctor.Role.Equals("Doctor", StringComparison.OrdinalIgnoreCase))
+            {
+                return new List<DoctorSlotDto>();
+            }
+
+            scheduleStart = new TimeOnly(9, 0);
+            scheduleEnd = new TimeOnly(17, 0);
+            slotMinutes = 30;
         }
 
         var existing = await _repository.GetForDoctorAndDateAsync(doctorUserId, date, null, cancellationToken);
@@ -312,10 +355,9 @@ public class AppointmentAppService : IAppointmentAppService
             .ToList();
 
         var slots = new List<DoctorSlotDto>();
-        var cursor = schedule.StartTime;
-        var slotMinutes = Math.Clamp(schedule.SlotDurationMinutes, 15, 60);
+        var cursor = scheduleStart;
 
-        while (cursor.AddMinutes(slotMinutes) <= schedule.EndTime)
+        while (cursor.AddMinutes(slotMinutes) <= scheduleEnd)
         {
             var slotEnd = cursor.AddMinutes(slotMinutes);
             var conflicts = activeBookings.Any(b => cursor < b.EndTime && slotEnd > b.StartTime);
@@ -395,10 +437,10 @@ public class AppointmentAppService : IAppointmentAppService
         };
     }
 
-    public async Task<AppointmentMetricsDto> GetMetricsAsync(CancellationToken cancellationToken = default)
+    public async Task<AppointmentMetricsDto> GetMetricsAsync(int? doctorUserId = null, CancellationToken cancellationToken = default)
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        return await _repository.GetMetricsAsync(today, cancellationToken);
+        return await _repository.GetMetricsAsync(today, doctorUserId, cancellationToken);
     }
 
     public async Task<AppointmentResponseDto> GetInternalByIdAsync(int id, CancellationToken cancellationToken = default)

@@ -19,11 +19,13 @@ const EMPTY_DEFAULTS = {
   monthlyGrossSalary: '',
   dateOfJoining: getTodayIsoDate(),
   employmentStatus: 'Active',
+  userId: '',
 };
 
 export default function EmployeeForm({
   initialValues = null,
   departments = [],
+  staffUsers = [],
   onSubmit,
   isSubmitting = false,
   submitLabel = 'Save Employee',
@@ -274,6 +276,23 @@ export default function EmployeeForm({
             {errors.employmentStatus && (
               <p className="text-xs text-red-600 mt-1">{errors.employmentStatus.message}</p>
             )}
+          </div>
+
+          <div className="md:col-span-2 lg:col-span-3">
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              System Login Account <span className="text-xs font-normal text-slate-400">(Optional)</span>
+            </label>
+            <select
+              className={inputClass(false)}
+              {...register('userId')}
+            >
+              <option value="">-- None (No system login required) --</option>
+              {staffUsers.map((u) => (
+                <option key={u.id} value={String(u.id)}>
+                  {u.fullName} ({u.username} · {u.role})
+                </option>
+              ))}
+            </select>
           </div>
         </div>
       </div>

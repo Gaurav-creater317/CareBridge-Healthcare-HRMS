@@ -14,6 +14,7 @@ import Pagination from '../../components/common/Pagination';
 export default function AppointmentsPage() {
   const { user } = useAuth();
   const { showSuccess, showError } = useToast();
+  const isDoctor = user?.role === 'Doctor';
   const canBook = ['Admin', 'FrontDesk', 'Doctor'].includes(user?.role);
 
   const [data, setData] = useState({ items: [], totalCount: 0, page: 1, pageSize: 15, totalPages: 1 });
@@ -73,7 +74,7 @@ export default function AppointmentsPage() {
       setPatients(patRes.items || []);
       setProviders(provRes || []);
       if (provRes?.length > 0) {
-        const docId = provRes[0].id;
+        const docId = isDoctor && user?.id ? user.id : provRes[0].id;
         setForm((prev) => ({
           ...prev,
           doctorUserId: String(docId),
@@ -312,7 +313,13 @@ export default function AppointmentsPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold mb-1">Provider (Doctor) *</label>
-                  <select required value={form.doctorUserId} onChange={(e) => setForm({ ...form, doctorUserId: e.target.value })} className="w-full px-3 py-2 border border-[#e5ebf2] rounded-lg bg-white">
+                  <select
+                    required
+                    disabled={isDoctor}
+                    value={form.doctorUserId}
+                    onChange={(e) => setForm({ ...form, doctorUserId: e.target.value })}
+                    className="w-full px-3 py-2 border border-[#e5ebf2] rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600"
+                  >
                     {providers.map((doc) => (
                       <option key={doc.id} value={doc.id}>{doc.fullName}</option>
                     ))}

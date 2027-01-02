@@ -32,7 +32,9 @@ public class AppointmentsController : ControllerBase
         [FromQuery] string? search = null,
         CancellationToken cancellationToken = default)
     {
-        var result = await _service.GetAppointmentsAsync(page, pageSize, date, status, doctorUserId, patientId, search, cancellationToken);
+        var (userId, role) = GetCurrentActor();
+        var effectiveDoctorId = role.Equals("Doctor", StringComparison.OrdinalIgnoreCase) ? userId : doctorUserId;
+        var result = await _service.GetAppointmentsAsync(page, pageSize, date, status, effectiveDoctorId, patientId, search, cancellationToken);
         return Ok(result);
     }
 
@@ -68,7 +70,9 @@ public class AppointmentsController : ControllerBase
         [FromQuery] int? doctorUserId = null,
         CancellationToken cancellationToken = default)
     {
-        var schedules = await _service.GetSchedulesAsync(doctorUserId, cancellationToken);
+        var (userId, role) = GetCurrentActor();
+        var effectiveDoctorId = role.Equals("Doctor", StringComparison.OrdinalIgnoreCase) ? userId : doctorUserId;
+        var schedules = await _service.GetSchedulesAsync(effectiveDoctorId, cancellationToken);
         return Ok(schedules);
     }
 
@@ -79,6 +83,11 @@ public class AppointmentsController : ControllerBase
         [FromBody] UpsertDoctorScheduleDto request,
         CancellationToken cancellationToken = default)
     {
+        var (userId, role) = GetCurrentActor();
+        if (role.Equals("Doctor", StringComparison.OrdinalIgnoreCase))
+        {
+            request.DoctorUserId = userId;
+        }
         var updated = await _service.UpsertScheduleAsync(request, cancellationToken);
         return Ok(updated);
     }
@@ -88,7 +97,9 @@ public class AppointmentsController : ControllerBase
     [ProducesResponseType(typeof(AppointmentMetricsDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<AppointmentMetricsDto>> GetMetrics(CancellationToken cancellationToken)
     {
-        var metrics = await _service.GetMetricsAsync(cancellationToken);
+        var (userId, role) = GetCurrentActor();
+        int? effectiveDoctorId = role.Equals("Doctor", StringComparison.OrdinalIgnoreCase) ? userId : null;
+        var metrics = await _service.GetMetricsAsync(effectiveDoctorId, cancellationToken);
         return Ok(metrics);
     }
 
